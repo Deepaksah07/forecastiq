@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ForecastIQ — AI Time Series Forecasting</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg: #050508;
+            --surface: rgba(255,255,255,0.03);
+            --surface-elevated: rgba(255,255,255,0.05);
+            --border: rgba(255,255,255,0.06);
+            --border-hover: rgba(255,255,255,0.12);
+            --text-primary: #f5f5f7;
+            --text-secondary: #8a8a9a;
+            --text-muted: #5a5a6a;
+            --accent: #00d4ff;
+            --accent-glow: rgba(0,212,255,0.2);
+            --accent-soft: rgba(0,212,255,0.06);
+            --positive: #00e676;
+            --negative: #ff4757;
+            --warning: #ffd740;
+            --purple: #a855f7;
+            --pink: #ec4899;
+            --orange: #f97316;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        /* ===== PARTICLE CANVAS ===== */
+        #particles-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ===== ANIMATIONS ===== */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(40px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        @keyframes shimmer {
+            0% { background-position: -200% center; }
+            100% { background-position: 200% center; }
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(2deg); }
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px var(--accent-glow); }
+            50% { box-shadow: 0 0 60px var(--accent-glow), 0 0 100px rgba(168,85,247,0.1); }
+        }
+        @keyframes orbit {
+            from { transform: rotate(0deg) translateX(120px) rotate(0deg); }
+            to { transform: rotate(360deg) translateX(120px) rotate(-360deg); }
+        }
+        @keyframes counter-anim {
+            from { opacity: 0; transform: translateY(20px) scale(0.8); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes gradient-shift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        @keyframes marquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+        @keyframes card-tilt {
+            0%, 100% { transform: perspective(1000px) rotateX(0deg) rotateY(0deg); }
+            25% { transform: perspective(1000px) rotateX(2deg) rotateY(-2deg); }
+            75% { transform: perspective(1000px) rotateX(-2deg) rotateY(2deg); }
+        }
+        @keyframes neon-flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+            52% { opacity: 0.3; }
+            54% { opacity: 1; }
+        }
+        @keyframes draw-line {
+            from { stroke-dashoffset: 1000; }
+            to { stroke-dashoffset: 0; }
+        }
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        @keyframes bounce-in {
+            0% { opacity: 0; transform: scale(0.3); }
+            50% { transform: scale(1.05); }
+            70% { transform: scale(0.95); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        .animate { opacity: 0; }
+        .animate.visible { animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .animate-scale.visible { animation: fadeInScale 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .delay-1 { animation-delay: 0.1s; }
+        .delay-2 { animation-delay: 0.2s; }
+        .delay-3 { animation-delay: 0.3s; }
+        .delay-4 { animation-delay: 0.4s; }
+        .delay-5 { animation-delay: 0.5s; }
+        .delay-6 { animation-delay: 0.6s; }
+        .delay-7 { animation-delay: 0.7s; }
+        .delay-8 { animation-delay: 0.8s; }
+
+        /* ===== NAV ===== */
+        nav {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 100;
+            padding: 1.2rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            backdrop-filter: blur(20px);
+            background: rgba(5,5,8,0.7);
+            border-bottom: 1px solid var(--border);
+            transition: all 0.3s;
+        }
+        .nav-logo {
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, var(--accent), var(--purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .nav-logo .logo-icon {
+            width: 32px; height: 32px;
+            background: linear-gradient(135deg, var(--accent), var(--purple));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            -webkit-text-fill-color: white;
+        }
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            align-items: center;
+        }
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: color 0.3s;
+            position: relative;
+        }
+        .nav-links a:hover { color: var(--text-primary); }
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -4px; left: 0;
+            width: 0; height: 2px;
+            background: var(--accent);
+            transition: width 0.3s;
+            border-radius: 1px;
+        }
+        .nav-links a:hover::after { width: 100%; }
+        .nav-cta {
+            background: linear-gradient(135deg, var(--accent), var(--purple));
+            color: white;
+            padding: 0.6rem 1.4rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.3s;
+            border: none;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+        .nav-links a.nav-cta { color: #04121a; }
+        .nav-cta:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px var(--accent-glow);
+        }
+        .nav-cta::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+        .nav-cta:hover::before { left: 100%; }
+
+        /* ===== HERO ===== */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 8rem 2rem 4rem;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: var(--accent-soft);
+            border: 1px solid rgba(0,212,255,0.15);
+            padding: 0.5rem 1rem;
+            border-radius: 100px;
+            font-size: 0.8rem;
+            color: var(--accent);
+            font-weight: 600;
+            margin-bottom: 2rem;
+            animation: pulse-glow 3s ease infinite;
+        }
+        .hero-badge .dot {
+            width: 6px; height: 6px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: pulse-glow 2s ease infinite;
+        }
+        .hero h1 {
+            font-size: clamp(3rem, 6vw, 5.5rem);
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 1.5rem;
+            letter-spacing: -3px;
+        }
+        .hero h1 .gradient-text {
+            background: linear-gradient(90deg, var(--accent), var(--purple), var(--pink), var(--accent));
+            background-size: 300% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: shimmer 4s linear infinite;
+        }
+        .hero p {
+            font-size: 1.2rem;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin-bottom: 2.5rem;
+            line-height: 1.6;
+        }
+        .hero-cta-group {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 4rem;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), var(--purple));
+            color: white;
+            padding: 1rem 2.2rem;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            text-decoration: none;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 20px 50px var(--accent-glow), 0 0 100px rgba(168,85,247,0.1);
+        }
+        .btn-secondary {
+            background: var(--surface);
+            color: var(--text-primary);
+            padding: 1rem 2.2rem;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            text-decoration: none;
+            border: 1px solid var(--border);
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .btn-secondary:hover {
+            border-color: var(--border-hover);
+            background: var(--surface-elevated);
+            transform: translateY(-3px);
+        }
+
+        /* Hero dashboard mockup */
+        .hero-mockup {
+            width: 100%;
+            max-width: 1100px;
+            position: relative;
+            perspective: 1500px;
+        }
+        .mockup-frame {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 1.5rem;
+            transform: rotateX(5deg) rotateY(-2deg);
+            transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 40px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.03);
+            animation: card-tilt 8s ease-in-out infinite;
+        }
+        .mockup-frame:hover {
+            transform: rotateX(0deg) rotateY(0deg) scale(1.02);
+        }
+        .mockup-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .mockup-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+        .mockup-dots {
+            display: flex;
+            gap: 6px;
+        }
+        .mockup-dot {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+        }
+        .mockup-dot.red { background: var(--negative); }
+        .mockup-dot.yellow { background: var(--warning); }
+        .mockup-dot.green { background: var(--positive); }
+        .mockup-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .mockup-stat {
+            background: var(--surface-elevated);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.2rem;
+            text-align: center;
+        }
+        .mockup-stat-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 0.5rem;
+        }
+        .mockup-stat-value {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+        .mockup-chart {
+            height: 200px;
+            background: var(--surface-elevated);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+        }
+        .mockup-chart svg {
+            width: 100%; height: 100%;
+        }
+
+        /* Floating orbs */
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(60px);
+            opacity: 0.12;
+            pointer-events: none;
+        }
+        .orb-1 {
+            width: 400px; height: 400px;
+            background: var(--accent);
+            top: 10%; left: -5%;
+            animation: float 10s ease-in-out infinite;
+        }
+        .orb-2 {
+            width: 300px; height: 300px;
+            background: var(--purple);
+            bottom: 20%; right: -5%;
+            animation: float 12s ease-in-out infinite reverse;
+        }
+        .orb-3 {
+            width: 250px; height: 250px;
+            background: var(--pink);
+            top: 40%; right: 20%;
+            animation: float 8s ease-in-out infinite 2s;
+        }
+
+        /* ===== MARQUEE ===== */
+        .marquee-section {
+            padding: 3rem 0;
+            overflow: hidden;
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            margin: 4rem 0;
+        }
+        .marquee-track {
+            display: flex;
+            animation: marquee 30s linear infinite;
+            width: max-content;
+        }
+        .marquee-item {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            padding: 0 2rem;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+        .marquee-item .icon {
+            width: 24px; height: 24px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+        }
+
+        /* ===== FEATURES ===== */
+        .features {
+            padding: 6rem 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .section-header {
+            text-align: center;
+            margin-bottom: 4rem;
+        }
+        .section-header h2 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            letter-spacing: -1px;
+        }
+        .section-header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+        }
+        .feature-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(circle at 50% 0%, rgba(0,212,255,0.05) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.4s;
+        }
+        .feature-card:hover::before { opacity: 1; }
+        .feature-card:hover {
+            border-color: var(--border-hover);
+            transform: translateY(-8px);
+            box-shadow: 0 30px 60px rgba(0,0,0,0.3);
+        }
+        .feature-icon {
+            width: 48px; height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 1.2rem;
+            position: relative;
+            z-index: 1;
+        }
+        .feature-card h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            position: relative;
+            z-index: 1;
+        }
+        .feature-card p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ===== STATS COUNTER ===== */
+        .stats-section {
+            padding: 6rem 2rem;
+            background: linear-gradient(180deg, transparent, rgba(0,212,255,0.02), transparent);
+        }
+        .stats-container {
+            max-width: 1000px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 2rem;
+            text-align: center;
+        }
+        .stat-big {
+            padding: 2rem;
+        }
+        .stat-big-number {
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent), var(--purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+        }
+        .stat-big-label {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            margin-top: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* ===== HOW IT WORKS ===== */
+        .how-it-works {
+            padding: 6rem 2rem;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .steps {
+            display: flex;
+            gap: 2rem;
+            position: relative;
+        }
+        .steps::before {
+            content: '';
+            position: absolute;
+            top: 40px; left: 60px; right: 60px;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent), var(--purple), var(--pink));
+            opacity: 0.3;
+        }
+        .step {
+            flex: 1;
+            text-align: center;
+            position: relative;
+        }
+        .step-number {
+            width: 80px; height: 80px;
+            border-radius: 50%;
+            background: var(--surface);
+            border: 2px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin: 0 auto 1.5rem;
+            position: relative;
+            z-index: 1;
+            transition: all 0.4s;
+        }
+        .step:hover .step-number {
+            border-color: var(--accent);
+            box-shadow: 0 0 30px var(--accent-glow);
+            transform: scale(1.1);
+        }
+        .step h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        .step p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* ===== TESTIMONIALS ===== */
+        .testimonials {
+            padding: 6rem 2rem;
+            overflow: hidden;
+        }
+        .testimonials-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .testimonial-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            transition: all 0.4s;
+        }
+        .testimonial-card:hover {
+            border-color: var(--border-hover);
+            transform: translateY(-4px);
+        }
+        .testimonial-stars {
+            color: var(--warning);
+            font-size: 1rem;
+            margin-bottom: 1rem;
+        }
+        .testimonial-text {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 1.2rem;
+        }
+        .testimonial-author {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+        .testimonial-avatar {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent), var(--purple));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: white;
+        }
+        .testimonial-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        .testimonial-role {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+
+        /* ===== CTA ===== */
+        .cta-section {
+            padding: 6rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .cta-section .orb {
+            width: 500px; height: 500px;
+            background: var(--accent);
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0.06;
+            filter: blur(100px);
+        }
+        .cta-content {
+            position: relative;
+            z-index: 1;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .cta-section h2 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            letter-spacing: -1px;
+        }
+        .cta-section p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            margin-bottom: 2rem;
+        }
+
+        /* ===== FOOTER ===== */
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 3rem 2rem;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+        footer a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            margin: 0 1rem;
+            transition: color 0.3s;
+        }
+        footer a:hover { color: var(--accent); }
+
+        @media (max-width: 768px) {
+            .features-grid { grid-template-columns: 1fr; }
+            .stats-container { grid-template-columns: repeat(2, 1fr); }
+            .testimonials-grid { grid-template-columns: 1fr; }
+            .steps { flex-direction: column; }
+            .steps::before { display: none; }
+            .mockup-grid { grid-template-columns: repeat(2, 1fr); }
+            .nav-links { display: none; }
+            .hero h1 { font-size: 2.5rem; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="particles-canvas"></canvas>
+
+    <nav>
+        <div class="nav-logo">
+            <div class="logo-icon">📊</div>
+            ForecastIQ
+        </div>
+        <div class="nav-links">
+            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
+            <a href="/dashboard" class="nav-cta">Launch Dashboard</a>
+        </div>
+    </nav>
+
+    <section class="hero">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+
+
+
+        <h1 class="animate delay-1">
+            Forecasts tested<br><span class="gradient-text">before you trust them</span>
+        </h1>
+
+
+
+        <div class="hero-cta-group animate delay-3">
+            <a href="/dashboard" class="btn-primary">
+                Launch dashboard
+            </a>
+            <a href="#features" class="btn-secondary">
+                See how it works
+            </a>
+        </div>
+
+        <div class="hero-mockup animate delay-4">
+            <div class="mockup-frame">
+                <div class="mockup-header">
+                    <div class="mockup-title">Example dashboard</div>
+                    <div class="mockup-dots">
+                        <div class="mockup-dot red"></div>
+                        <div class="mockup-dot yellow"></div>
+                        <div class="mockup-dot green"></div>
+                    </div>
+                </div>
+                <div class="mockup-grid">
+                    <div class="mockup-stat">
+                        <div class="mockup-stat-label">Current</div>
+                        <div class="mockup-stat-value">4,835</div>
+                    </div>
+                    <div class="mockup-stat">
+                        <div class="mockup-stat-label">Average</div>
+                        <div class="mockup-stat-value">4,809</div>
+                    </div>
+                    <div class="mockup-stat">
+                        <div class="mockup-stat-label">Highest</div>
+                        <div class="mockup-stat-value">4,840</div>
+                    </div>
+                    <div class="mockup-stat">
+                        <div class="mockup-stat-label">Volatility</div>
+                        <div class="mockup-stat-value">0.42%</div>
+                    </div>
+                </div>
+                <div class="mockup-chart">
+                    <svg viewBox="0 0 800 200" preserveAspectRatio="none">
+                        <defs>
+                            <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#00d4ff" stop-opacity="0.3"/>
+                                <stop offset="100%" stop-color="#00d4ff" stop-opacity="0"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M0,180 Q50,170 100,160 T200,140 T300,120 T400,100 T500,80 T600,70 T700,60 T800,50" 
+                              fill="none" stroke="#00d4ff" stroke-width="2.5" stroke-dasharray="1000" stroke-dashoffset="0"
+                              style="animation: draw-line 3s ease forwards;"/>
+                        <path d="M0,180 Q50,170 100,160 T200,140 T300,120 T400,100 T500,80 T600,70 T700,60 T800,50 L800,200 L0,200 Z" 
+                              fill="url(#chartGrad)" opacity="0.5"/>
+                        <line x1="700" y1="0" x2="700" y2="200" stroke="rgba(255,255,255,0.1)" stroke-dasharray="4,4"/>
+                        <text x="700" y="20" fill="rgba(255,255,255,0.4)" font-size="10" text-anchor="middle">Today</text>
+                        <path d="M700,60 L750,55 L800,50" fill="none" stroke="#ff6b6b" stroke-width="2" stroke-dasharray="6,4" opacity="0.8"/>
+                        <path d="M700,60 L750,58 L800,55" fill="none" stroke="#4ecdc4" stroke-width="2" stroke-dasharray="6,4" opacity="0.8"/>
+                        <path d="M700,60 L750,62 L800,65" fill="none" stroke="#ffe66d" stroke-width="2" stroke-dasharray="6,4" opacity="0.8"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="marquee-section">
+        <div class="marquee-track">
+            <div class="marquee-item"><div class="icon" style="background:var(--accent-soft);color:var(--accent)">📊</div> CSV Upload</div>
+            <div class="marquee-item"><div class="icon" style="background:rgba(0,230,118,0.1);color:var(--positive)">✓</div> Auto Detection</div>
+            <div class="marquee-item"><div class="icon" style="background:rgba(168,85,247,0.1);color:var(--purple)">🤖</div> 4 ML Models</div>
+            <div class="marquee-item"><div class="icon" style="background:rgba(236,72,153,0.1);color:var(--pink)">📈</div> Interactive Charts</div>
+            <div class="marquee-item"><div class="icon" style="background:rgba(249,115,22,0.1);color:var(--orange)">⬇</div> Export CSV</div>
+            <div class="marquee-item"><div class="icon" style="background:var(--accent-soft);color:var(--accent)">⚡</div> Tested Models</div>
+            <div class="marquee-item"><div class="icon" style="background:rgba(0,230,118,0.1);color:var(--positive)">🔒</div> Not Saved</div>
+            <div class="marquee-item"><div class="icon" style="background:rgba(168,85,247,0.1);color:var(--purple)">🌐</div> Open Source</div>
+            <!-- Duplicate for seamless loop -->
+            <div class="marquee-item"><div class="icon" style="background:var(--accent-soft);color:var(--accent)">📊</div> CSV Upload</div>
+            <div class="marquee-item"><div class="icon" style="background:rgba(0,230,118,0.1);color:var(--positive)">✓</div> Auto Detection</div>
+            <div class="marquee-item"><div class="icon" style="background:rgba(168,85,247,0.1);color:var(--purple)">🤖</div> 4 ML Models</div>
+            <div class="marquee-item"><div class="icon" style="background:rgba(236,72,153,0.1);color:var(--pink)">📈</div> Interactive Charts</div>
+            <div class="marquee-item"><div class="icon" style="background:rgba(249,115,22,0.1);color:var(--orange)">⬇</div> Export CSV</div>
+            <div class="marquee-item"><div class="icon" style="background:var(--accent-soft);color:var(--accent)">⚡</div> Tested Models</div>
+            <div class="marquee-item"><div class="icon" style="background:rgba(0,230,118,0.1);color:var(--positive)">🔒</div> Not Saved</div>
+            <div class="marquee-item"><div class="icon" style="background:rgba(168,85,247,0.1);color:var(--purple)">🌐</div> Open Source</div>
+        </div>
+    </section>
+
+    <section class="features" id="features">
+        <div class="section-header animate">
+            <h2>Everything you need to <span style="color:var(--accent)">forecast</span></h2>
+            <p>From a CSV file to compared, tested forecasts. No setup and no code.</p>
+        </div>
+        <div class="features-grid">
+            <div class="feature-card animate delay-1">
+                <div class="feature-icon" style="background:var(--accent-soft);color:var(--accent)">📤</div>
+                <h3>Smart CSV Upload</h3>
+                <p>Drop any CSV with date and value columns. It finds the columns, skips missing values and explains problems with the file.</p>
+            </div>
+            <div class="feature-card animate delay-2">
+                <div class="feature-icon" style="background:rgba(0,230,118,0.1);color:var(--positive)">📊</div>
+                <h3>Live Dashboard</h3>
+                <p>See current value, average, min/max, volatility, and trend direction — at a glance.</p>
+            </div>
+            <div class="feature-card animate delay-3">
+                <div class="feature-icon" style="background:rgba(168,85,247,0.1);color:var(--purple)">🤖</div>
+                <h3>4 ML Models</h3>
+                <p>ARIMA, XGBoost, Prophet, and LSTM run in parallel. Each is tested on the same unseen data and compared with a simple baseline.</p>
+            </div>
+            <div class="feature-card animate delay-1">
+                <div class="feature-icon" style="background:rgba(236,72,153,0.1);color:var(--pink)">📈</div>
+                <h3>Interactive Charts</h3>
+                <p>Plotly-powered charts with zoom, pan, hover tooltips, and toggleable series. History and every forecast on one chart.</p>
+            </div>
+            <div class="feature-card animate delay-2">
+                <div class="feature-icon" style="background:rgba(249,115,22,0.1);color:var(--orange)">⬇</div>
+                <h3>Export Predictions</h3>
+                <p>Download any model's forecast as CSV, or all of them in one file. Ready for Excel, Python, or your BI tool.</p>
+            </div>
+            <div class="feature-card animate delay-3">
+                <div class="feature-icon" style="background:var(--accent-soft);color:var(--accent)">⚡</div>
+                <h3>Files Aren’t Saved</h3>
+                <p>Your file is processed on the server and not saved. If AI summaries are on, summary statistics are sent to Groq, never the rows.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="stats-section">
+        <div class="stats-container">
+            <div class="stat-big animate">
+                <div class="stat-big-number" data-target="4">4</div>
+                <div class="stat-big-label">ML Models</div>
+            </div>
+            <div class="stat-big animate delay-1">
+                <div class="stat-big-number" data-target="30">30</div>
+                <div class="stat-big-label">Steps Ahead</div>
+            </div>
+            <div class="stat-big animate delay-2">
+                <div class="stat-big-number" data-target="100">100</div>
+                <div class="stat-big-label">% Free</div>
+            </div>
+            <div class="stat-big animate delay-3">
+                <div class="stat-big-number" data-target="1">1</div>
+                <div class="stat-big-label">Baseline to Beat</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="how-it-works" id="how">
+        <div class="section-header animate">
+            <h2>How it works</h2>
+            <p>Three steps from raw data to tested forecasts</p>
+        </div>
+        <div class="steps">
+            <div class="step animate delay-1">
+                <div class="step-number" style="color:var(--accent)">1</div>
+                <h3>Upload CSV</h3>
+                <p>Drag and drop any time-series CSV. Stocks, sales, weather, crypto — anything with a date and a number.</p>
+            </div>
+            <div class="step animate delay-2">
+                <div class="step-number" style="color:var(--purple)">2</div>
+                <h3>Auto Analyze</h3>
+                <p>Our backend detects columns, calculates stats, and runs four models plus a baseline.</p>
+            </div>
+            <div class="step animate delay-3">
+                <div class="step-number" style="color:var(--pink)">3</div>
+                <h3>Get Forecasts</h3>
+                <p>Interactive charts, model comparison cards, and downloadable CSVs. Ready for Excel or your BI tool.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="cta-section">
+        <div class="orb"></div>
+        <div class="cta-content animate">
+            <h2>Ready to test your data?</h2>
+            <p>Upload your first CSV and see whether four models can beat the simplest guess.</p>
+            <a href="/dashboard" class="btn-primary" style="font-size:1.1rem;padding:1.1rem 2.5rem">
+                <span>🚀</span> Launch Dashboard
+            </a>
+        </div>
+    </section>
+
+    <footer>
+        <div style="margin-bottom:1rem">
+            <a href="https://github.com/Deepaksah07">GitHub</a>
+            <a href="https://www.linkedin.com/in/deepak-kumar-sah-780311258/">LinkedIn</a>
+        </div>
+        <div>Built with FastAPI · Plotly · ARIMA · XGBoost · Prophet · LSTM</div>
+        <div style="margin-top:0.5rem;color:var(--text-muted)">ForecastIQ 2026</div>
+    </footer>
+
+    <script>
+        // ===== PARTICLE SYSTEM =====
+        const canvas = document.getElementById('particles-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let mouse = { x: null, y: null };
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 2 + 0.5;
+                this.speedX = (Math.random() - 0.5) * 0.5;
+                this.speedY = (Math.random() - 0.5) * 0.5;
+                this.opacity = Math.random() * 0.5 + 0.1;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if (this.x > canvas.width) this.x = 0;
+                if (this.x < 0) this.x = canvas.width;
+                if (this.y > canvas.height) this.y = 0;
+                if (this.y < 0) this.y = canvas.height;
+
+                // Mouse interaction
+                if (mouse.x != null) {
+                    const dx = mouse.x - this.x;
+                    const dy = mouse.y - this.y;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist < 150) {
+                        const force = (150 - dist) / 150;
+                        this.x -= dx * force * 0.02;
+                        this.y -= dy * force * 0.02;
+                    }
+                }
+            }
+            draw() {
+                ctx.fillStyle = `rgba(0, 212, 255, ${this.opacity})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        for (let i = 0; i < 80; i++) particles.push(new Particle());
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => { p.update(); p.draw(); });
+
+            // Connect nearby particles
+            for (let i = 0; i < particles.length; i++) {
+                for (let j = i + 1; j < particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x;
+                    const dy = particles[i].y - particles[j].y;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist < 120) {
+                        ctx.strokeStyle = `rgba(0, 212, 255, ${0.1 * (1 - dist/120)})`;
+                        ctx.lineWidth = 0.5;
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(animateParticles);
+        }
+        animateParticles();
+
+        window.addEventListener('mousemove', e => { mouse.x = e.x; mouse.y = e.y; });
+        window.addEventListener('mouseout', () => { mouse.x = null; mouse.y = null; });
+
+        // ===== SCROLL ANIMATIONS =====
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    // Animate counters
+                    const counters = entry.target.querySelectorAll('[data-target]');
+                    counters.forEach(el => {
+                        const target = parseInt(el.dataset.target);
+                        let current = 0;
+                        const increment = target / 50;
+                        const timer = setInterval(() => {
+                            current += increment;
+                            if (current >= target) {
+                                el.textContent = target;
+                                clearInterval(timer);
+                            } else {
+                                el.textContent = Math.floor(current);
+                            }
+                        }, 30);
+                    });
+                }
+            });
+        }, { threshold: 0.1 });
+
+        document.querySelectorAll('.animate, .animate-scale').forEach(el => observer.observe(el));
+    </script>
+</body>
+</html>

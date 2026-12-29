@@ -1,0 +1,1614 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ForecastIQ — Adaptive Forecasting Engine</title>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+--bg:#060709;--bg2:#0c0e13;--bg3:#12151c;--bg4:#181c25;
+--border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.12);
+--text:#e8eaf0;--text2:#8b90a0;--text3:#555a6a;
+--accent:#4f8ef7;--accent2:rgba(79,142,247,0.12);--accent3:rgba(79,142,247,0.06);
+--green:#22c55e;--green2:rgba(34,197,94,0.12);
+--amber:#f59e0b;--amber2:rgba(245,158,11,0.12);
+--red:#ef4444;--red2:rgba(239,68,68,0.12);
+--purple:#a855f7;--purple2:rgba(168,85,247,0.12);
+--cyan:#06b6d4;--cyan2:rgba(6,182,212,0.12);
+--sidebar:240px;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes slideIn{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+@keyframes confettiFall{0%{transform:translateY(0) rotate(0deg);opacity:1;}100%{transform:translateY(420px) translateX(120px) rotate(720deg);opacity:0;}}
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:var(--sidebar);background:var(--bg2);border-right:1px solid var(--border);padding:1.5rem 1rem;display:flex;flex-direction:column;z-index:100;}
+.logo{font-size:1.3rem;font-weight:800;letter-spacing:-0.5px;margin-bottom:2rem;padding-bottom:1.5rem;border-bottom:1px solid var(--border);}
+.logo span{color:var(--accent);}
+.logo .version{font-size:0.65rem;font-weight:500;color:var(--text3);background:var(--bg4);padding:2px 6px;border-radius:4px;margin-left:6px;vertical-align:middle;}
+.nav{display:flex;flex-direction:column;gap:2px;flex:1;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--text2);font-size:0.875rem;font-weight:500;cursor:pointer;transition:all 0.2s;border:none;background:none;width:100%;text-align:left;}
+.nav-item:hover{background:var(--bg3);color:var(--text);}
+.nav-item.active{background:var(--accent2);color:var(--accent);border:1px solid rgba(79,142,247,0.2);}
+.nav-item .icon{width:18px;height:18px;opacity:0.7;flex-shrink:0;}
+.nav-item.active .icon{opacity:1;}
+.nav-section{font-size:0.65rem;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:1.5px;padding:1rem 12px 0.4rem;margin-top:0.5rem;}
+.sidebar-footer{padding-top:1rem;border-top:1px solid var(--border);}
+.status-pill{display:flex;align-items:center;gap:6px;font-size:0.75rem;color:var(--text3);padding:6px 10px;background:var(--bg3);border-radius:6px;}
+.status-dot{width:6px;height:6px;background:var(--green);border-radius:50%;animation:pulse 2s ease infinite;}
+.main{margin-left:var(--sidebar);min-height:100vh;display:flex;flex-direction:column;}
+.topbar{padding:1rem 2rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--bg);position:sticky;top:0;z-index:50;}
+.topbar-title{font-size:1.1rem;font-weight:600;display:flex;align-items:center;gap:10px;}
+.live-dot{width:8px;height:8px;background:var(--accent);border-radius:50%;animation:pulse 2s ease infinite;}
+.topbar-actions{display:flex;gap:8px;}
+.btn{padding:6px 14px;border-radius:7px;font-size:0.8rem;font-weight:500;cursor:pointer;transition:all 0.2s;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);}
+.btn:hover{background:var(--bg4);color:var(--text);}
+.btn-primary{background:var(--accent);color:#fff;border-color:transparent;}
+.btn-primary:hover{background:#3d7ce8;}
+.btn-toggle{background:var(--bg3);border:1px solid var(--border);color:var(--text2);padding:8px 16px;border-radius:8px;font-size:0.8rem;font-weight:500;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;gap:6px;}
+.btn-toggle:hover{background:var(--bg4);color:var(--text);}
+.btn-toggle.active{background:var(--accent2);color:var(--accent);border-color:rgba(79,142,247,0.3);}
+.content{flex:1;padding:2rem;}
+.section{display:none;}
+.section.active{display:block;animation:fadeIn 0.3s ease;}
+.upload-center{min-height:60vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;}
+.upload-card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:3rem 2.5rem;text-align:center;max-width:560px;width:100%;cursor:pointer;transition:all 0.3s;}
+.upload-card:hover,.upload-card.drag{border-color:var(--accent);background:var(--accent3);}
+.upload-icon{width:64px;height:64px;background:var(--accent2);border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 1.5rem;transition:transform 0.3s;}
+.upload-card:hover .upload-icon{transform:scale(1.1) rotate(-4deg);}
+.upload-card h2{font-size:1.2rem;font-weight:600;margin-bottom:0.5rem;}
+.upload-card p{color:var(--text2);font-size:0.875rem;}
+.upload-hint{font-size:0.75rem;color:var(--text3);margin-top:1rem;padding:0.4rem 1rem;background:var(--bg3);border-radius:20px;display:inline-block;}
+.loading-screen{min-height:60vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2rem;text-align:center;}
+.ring-wrap{position:relative;width:120px;height:120px;}
+.ring-wrap svg{transform:rotate(-90deg);}
+.ring-bg{fill:none;stroke:var(--bg4);stroke-width:4;}
+.ring-fill{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-dasharray:339;stroke-dashoffset:339;transition:stroke-dashoffset 0.5s ease;}
+.ring-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:1.4rem;font-weight:700;color:var(--accent);}
+.model-pills{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+.model-pill{display:flex;align-items:center;gap:6px;padding:8px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:20px;font-size:0.8rem;font-weight:500;transition:all 0.4s;}
+.model-pill.running{border-color:var(--accent);background:var(--accent2);color:var(--accent);}
+.model-pill.done{border-color:var(--green);background:var(--green2);color:var(--green);}
+.model-pill.error{border-color:var(--red);background:var(--red2);color:var(--red);}
+.pill-dot{width:6px;height:6px;border-radius:50%;background:currentColor;}
+.pill-dot.spin{animation:spin 0.8s linear infinite;}
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(150px,30%),1fr));gap:1rem;margin-bottom:1.5rem;}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:1.2rem 1.4rem;position:relative;overflow:hidden;transition:all 0.3s;}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent);opacity:0;transition:opacity 0.3s;}
+.stat-card:hover::before{opacity:1;}
+.stat-card:hover{border-color:var(--border2);transform:translateY(-2px);}
+.stat-icon{width:32px;height:32px;border-radius:8px;background:var(--accent2);display:flex;align-items:center;justify-content:center;margin-bottom:0.8rem;font-size:1rem;}
+.stat-label{font-size:0.7rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-bottom:0.3rem;}
+.stat-value{font-size:1.6rem;font-weight:700;line-height:1;}
+.stat-sub{font-size:0.75rem;margin-top:0.4rem;font-weight:500;}
+.up{color:var(--green);}
+.down{color:var(--red);}
+.neutral{color:var(--amber);}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:1.5rem;margin-bottom:1.5rem;}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem;}
+.panel-title{font-size:0.9rem;font-weight:600;display:flex;align-items:center;gap:8px;}
+.panel-badge{font-size:0.65rem;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--accent2);color:var(--accent);}
+.ai-panel{background:linear-gradient(135deg,var(--bg2),var(--bg3));border:1px solid rgba(79,142,247,0.2);border-radius:14px;padding:1.5rem;margin-bottom:1.5rem;}
+.ai-label{font-size:0.65rem;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--accent);margin-bottom:0.8rem;display:flex;align-items:center;gap:6px;}
+.ai-text{font-size:0.9rem;color:var(--text);line-height:1.7;}
+.router-panel{background:linear-gradient(135deg,var(--bg2),var(--bg3));border:1px solid rgba(168,85,247,0.2);border-radius:14px;padding:1.5rem;margin-bottom:1.5rem;}
+.router-label{font-size:0.65rem;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--purple);margin-bottom:1rem;display:flex;align-items:center;gap:6px;}
+.router-explanation{font-size:0.85rem;color:var(--text2);line-height:1.6;margin-bottom:1.2rem;}
+.weight-bars{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.weight-bar-item{display:flex;flex-direction:column;gap:4px;}
+.weight-bar-label{display:flex;justify-content:space-between;font-size:0.75rem;}
+.weight-bar-name{font-weight:500;}
+.weight-bar-pct{color:var(--text2);}
+.weight-bar-track{height:6px;background:var(--bg4);border-radius:3px;overflow:hidden;}
+.weight-bar-fill{height:100%;border-radius:3px;transition:width 1s cubic-bezier(0.16,1,0.3,1);}
+.ensemble-hero{background:linear-gradient(135deg,var(--bg2),rgba(6,182,212,0.05));border:1px solid rgba(6,182,212,0.25);border-radius:16px;padding:2rem;margin-bottom:1.5rem;position:relative;overflow:hidden;}
+.ensemble-hero::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--cyan),var(--accent));}
+.ensemble-badge-hero{position:absolute;top:16px;right:16px;font-size:0.65rem;font-weight:700;padding:4px 10px;border-radius:20px;background:var(--cyan2);color:var(--cyan);text-transform:uppercase;letter-spacing:1px;}
+.ensemble-title{font-size:1.1rem;font-weight:700;margin-bottom:0.5rem;display:flex;align-items:center;gap:8px;}
+.ensemble-subtitle{font-size:0.85rem;color:var(--text2);margin-bottom:1.5rem;max-width:600px;line-height:1.5;}
+.ensemble-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1rem;margin-bottom:1.5rem;}
+.ensemble-metric{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center;}
+.ensemble-metric-label{font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-bottom:6px;}
+.ensemble-metric-value{font-size:1.8rem;font-weight:700;color:var(--text);}
+.ensemble-metric-sub{font-size:0.75rem;color:var(--text2);margin-top:4px;}
+.ensemble-confidence{font-size:0.8rem;color:var(--text2);display:flex;align-items:center;gap:6px;}
+.confidence-bar{flex:1;height:6px;background:var(--bg4);border-radius:3px;overflow:hidden;max-width:200px;}
+.confidence-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--green),var(--accent));transition:width 1.2s cubic-bezier(0.16,1,0.3,1);}
+.chart-wrap{min-height:420px;}
+.model-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;}
+.model-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:1.3rem;position:relative;transition:all 0.3s;}
+.model-card:hover{transform:translateY(-3px);border-color:var(--border2);}
+.model-card.winner{border-color:var(--amber);background:rgba(245,158,11,0.03);}
+.model-card.ensemble{border-color:var(--purple);background:rgba(168,85,247,0.03);}
+.model-card.smart-pick{border-color:var(--cyan);background:rgba(6,182,212,0.03);}
+.model-winner-badge{position:absolute;top:10px;right:10px;font-size:0.6rem;font-weight:700;padding:3px 8px;border-radius:10px;background:var(--amber);color:#000;text-transform:uppercase;letter-spacing:0.5px;}
+.ensemble-badge{position:absolute;top:10px;right:10px;font-size:0.6rem;font-weight:700;padding:3px 8px;border-radius:10px;background:var(--purple);color:#fff;text-transform:uppercase;letter-spacing:0.5px;}
+.smart-pick-badge{position:absolute;top:10px;right:10px;font-size:0.6rem;font-weight:700;padding:3px 8px;border-radius:10px;background:var(--cyan);color:#000;text-transform:uppercase;letter-spacing:0.5px;}
+.model-header{display:flex;align-items:center;gap:10px;margin-bottom:1rem;}
+.model-icon{width:38px;height:38px;border-radius:10px;background:var(--bg4);display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;}
+.model-name{font-size:1rem;font-weight:600;}
+.model-desc{font-size:0.72rem;color:var(--text2);}
+.score-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1rem;}
+.score-box .s-label{font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-bottom:3px;}
+.score-box .s-val{font-size:1.4rem;font-weight:700;}
+.score-box .s-val.accent{color:var(--accent);}
+.score-box .s-val.muted{color:var(--text2);}
+.model-bar{height:3px;background:var(--bg4);border-radius:2px;margin-bottom:1rem;overflow:hidden;}
+.model-bar-fill{height:100%;border-radius:2px;transition:width 1.2s cubic-bezier(0.16,1,0.3,1);}
+.dl-btn{background:var(--accent2);border:1px solid rgba(79,142,247,0.2);color:var(--accent);padding:7px 14px;border-radius:8px;font-size:0.78rem;font-weight:500;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;gap:5px;}
+.dl-btn:hover{background:rgba(79,142,247,0.2);transform:translateY(-1px);}
+.error-card{background:var(--red2);border:1px solid rgba(239,68,68,0.2);border-radius:12px;padding:1.3rem;}
+.error-msg{font-size:0.8rem;color:var(--red);margin-top:6px;}
+.dl-all-btn{background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;border:none;padding:12px 24px;border-radius:10px;font-size:0.9rem;font-weight:600;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;gap:8px;margin-top:1.5rem;}
+.dl-all-btn:hover{transform:translateY(-2px);opacity:0.9;}
+.preview-wrap{overflow-x:auto;}
+.preview-table{width:100%;border-collapse:collapse;font-size:0.82rem;}
+.preview-table th{padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);color:var(--text3);font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;font-weight:600;background:var(--bg3);}
+.preview-table td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text2);white-space:nowrap;}
+.preview-table tr:hover td{background:var(--accent3);color:var(--text);}
+.toast-container{position:fixed;top:1rem;right:1rem;z-index:999;display:flex;flex-direction:column;gap:8px;}
+.toast{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:12px 16px;font-size:0.85rem;display:flex;align-items:center;gap:10px;min-width:280px;animation:slideIn 0.3s ease;box-shadow:0 8px 32px rgba(0,0,0,0.4);}
+.toast.success{border-left:3px solid var(--green);}
+.toast.error{border-left:3px solid var(--red);}
+.toast.info{border-left:3px solid var(--accent);}
+.confetti-container{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:500;}
+.confetti-piece{position:absolute;width:10px;height:10px;border-radius:2px;opacity:0.95;will-change:transform,opacity;animation:confettiFall 2.2s ease-out forwards;}
+.health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;}
+.health-metric{background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:14px;}
+.health-label{font-size:0.75rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;font-weight:700;}
+.health-value{font-size:1.3rem;font-weight:700;color:var(--text);}
+.health-note{font-size:0.75rem;color:var(--text2);margin-top:6px;}
+.drift-alert{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:1rem 1.3rem;margin-bottom:1.5rem;display:flex;align-items:center;gap:12px;transition:all 0.3s;}
+.drift-alert.warning{border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.04);}
+.drift-alert.danger{border-color:rgba(239,68,68,0.3);background:rgba(239,68,68,0.04);}
+.drift-alert.ok{border-color:rgba(34,197,94,0.3);background:rgba(34,197,94,0.04);}
+.drift-alert.info{border-color:rgba(79,142,247,0.3);background:rgba(79,142,247,0.04);}
+.drift-icon{font-size:1.2rem;flex-shrink:0;}
+.drift-content{flex:1;}
+.drift-title{font-size:0.85rem;font-weight:600;margin-bottom:2px;}
+.drift-desc{font-size:0.75rem;color:var(--text2);}
+.drift-score{font-size:0.75rem;font-weight:600;padding:3px 8px;border-radius:6px;flex-shrink:0;}
+.expert-panel{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:1.5rem;margin-bottom:1.5rem;animation:fadeUp 0.4s ease;}
+.expert-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem;}
+.expert-title{font-size:0.9rem;font-weight:600;display:flex;align-items:center;gap:8px;}
+.expert-subtitle{font-size:0.8rem;color:var(--text2);margin-bottom:1rem;}
+.intel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;}
+.intel-card{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 14px;}
+.intel-label{font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-bottom:4px;}
+.intel-value{font-size:1.1rem;font-weight:700;margin-bottom:2px;}
+.intel-desc{font-size:0.7rem;color:var(--text2);}
+.intel-bar{height:4px;background:var(--bg4);border-radius:2px;margin-top:6px;overflow:hidden;}
+.intel-bar-fill{height:100%;border-radius:2px;transition:width 1s cubic-bezier(0.16,1,0.3,1);}
+.hidden{display:none!important;}
+@media(max-width:768px){
+  :root{--sidebar:0px;}
+  .sidebar{position:static;width:auto;padding:0.5rem 1rem;border-right:0;border-bottom:1px solid var(--border);}
+  .logo,.nav-section,.sidebar-footer{display:none;}
+  .nav{flex-direction:row;overflow-x:auto;}
+  .nav-item{width:auto;flex:none;min-height:44px;white-space:nowrap;}
+  .main{margin-left:0;}
+  .topbar{padding:0.75rem 1rem;}
+  .upload-hint-animated{flex-wrap:wrap;justify-content:center;}
+  .hint-divider{display:none;}
+  .stat-card .stat-value{font-size:1.35rem;}
+  .ensemble-badge-hero{position:static;display:inline-block;margin-bottom:0.75rem;}
+}
+
+/* ===== ANIMATED UPLOAD BACKGROUND ===== */
+.upload-hero {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* Grid background */
+.bg-grid {
+  position: absolute;
+  inset: 0;
+  background-image: 
+    linear-gradient(rgba(79,142,247,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(79,142,247,0.03) 1px, transparent 1px);
+  background-size: 60px 60px;
+  animation: gridMove 20s linear infinite;
+}
+
+@keyframes gridMove {
+  0% { transform: translate(0, 0); }
+  100% { transform: translate(60px, 60px); }
+}
+
+/* Gradient orbs */
+.bg-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.4;
+  animation: orbFloat 8s ease-in-out infinite;
+}
+
+.orb-1 {
+  width: 400px; height: 400px;
+  background: radial-gradient(circle, rgba(79,142,247,0.3), transparent 70%);
+  top: -10%; left: -10%;
+  animation-delay: 0s;
+}
+
+.orb-2 {
+  width: 300px; height: 300px;
+  background: radial-gradient(circle, rgba(168,85,247,0.25), transparent 70%);
+  bottom: -5%; right: -5%;
+  animation-delay: -2s;
+}
+
+.orb-3 {
+  width: 250px; height: 250px;
+  background: radial-gradient(circle, rgba(6,182,212,0.2), transparent 70%);
+  top: 40%; left: 60%;
+  animation-delay: -4s;
+}
+
+.orb-4 {
+  width: 350px; height: 350px;
+  background: radial-gradient(circle, rgba(34,197,94,0.15), transparent 70%);
+  top: 60%; left: 20%;
+  animation-delay: -6s;
+}
+
+@keyframes orbFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(30px, -30px) scale(1.1); }
+  66% { transform: translate(-20px, 20px) scale(0.95); }
+}
+
+/* Particle canvas */
+.particle-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Floating elements */
+.float-element {
+  position: absolute;
+  z-index: 2;
+  opacity: 0.6;
+  animation: floatElement 6s ease-in-out infinite;
+}
+
+.float-1 { top: 15%; left: 8%; animation-delay: 0s; }
+.float-2 { top: 25%; right: 10%; animation-delay: -1.5s; }
+.float-3 { bottom: 20%; left: 12%; animation-delay: -3s; }
+.float-4 { bottom: 30%; right: 8%; animation-delay: -4.5s; }
+.float-5 { top: 50%; left: 5%; animation-delay: -2s; }
+
+@keyframes floatElement {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-15px) rotate(2deg); }
+}
+
+.float-mini-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  width: 60px;
+  height: 40px;
+  padding: 4px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.mini-bar {
+  flex: 1;
+  background: linear-gradient(to top, var(--accent), rgba(79,142,247,0.3));
+  border-radius: 2px;
+  animation: miniBarPulse 2s ease-in-out infinite;
+}
+
+.mini-bar:nth-child(2) { animation-delay: 0.2s; }
+.mini-bar:nth-child(3) { animation-delay: 0.4s; }
+.mini-bar:nth-child(4) { animation-delay: 0.6s; }
+.mini-bar:nth-child(5) { animation-delay: 0.8s; }
+.mini-bar:nth-child(6) { animation-delay: 1.0s; }
+.mini-bar:nth-child(7) { animation-delay: 1.2s; }
+
+@keyframes miniBarPulse {
+  0%, 100% { opacity: 0.6; transform: scaleY(1); }
+  50% { opacity: 1; transform: scaleY(1.1); }
+}
+
+.float-line-chart {
+  width: 80px;
+  height: 40px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+}
+
+.float-stat {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  text-align: center;
+}
+
+.float-stat-label {
+  font-size: 0.6rem;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
+.float-stat-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.float-dots {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+
+.float-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  animation: dotPulse 2s ease-in-out infinite;
+}
+
+.float-dot:nth-child(2) { animation-delay: 0.3s; }
+.float-dot:nth-child(3) { animation-delay: 0.6s; }
+.float-dot:nth-child(4) { animation-delay: 0.9s; }
+
+@keyframes dotPulse {
+  0%, 100% { transform: scale(1); opacity: 0.7; }
+  50% { transform: scale(1.3); opacity: 1; }
+}
+
+/* Upload content */
+.upload-center-animated {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  max-width: 600px;
+  width: 100%;
+  padding: 2rem;
+}
+
+.upload-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--accent2);
+  border: 1px solid rgba(79,142,247,0.2);
+  padding: 6px 14px;
+  border-radius: 20px;
+  animation: fadeUp 0.6s ease 0.2s both;
+}
+
+.upload-badge-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse 2s ease infinite;
+}
+
+.upload-headline {
+  font-size: 2.4rem;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.15;
+  letter-spacing: -1px;
+  animation: fadeUp 0.6s ease 0.3s both;
+}
+
+.upload-gradient-text {
+  background: linear-gradient(135deg, var(--accent), var(--cyan), var(--purple));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.upload-subtitle {
+  font-size: 1rem;
+  color: var(--text2);
+  text-align: center;
+  line-height: 1.6;
+  max-width: 480px;
+  animation: fadeUp 0.6s ease 0.4s both;
+}
+
+/* Animated upload card */
+.upload-card-animated {
+  position: relative;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 3rem 2.5rem;
+  text-align: center;
+  max-width: 520px;
+  width: 100%;
+  cursor: pointer;
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+  animation: fadeUp 0.6s ease 0.5s both;
+}
+
+.upload-card-animated:hover {
+  border-color: var(--accent);
+  transform: translateY(-4px);
+  box-shadow: 0 20px 60px rgba(79,142,247,0.15), 0 0 0 1px rgba(79,142,247,0.1);
+}
+
+.upload-card-animated.drag {
+  border-color: var(--accent);
+  background: var(--accent3);
+  transform: scale(1.02);
+}
+
+.upload-glow {
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle, rgba(79,142,247,0.06), transparent 50%);
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+
+.upload-card-animated:hover .upload-glow {
+  opacity: 1;
+}
+
+.upload-icon-animated {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  margin: 0 auto 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.upload-icon-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent2);
+  border-radius: 20px;
+  animation: ringPulse 3s ease-in-out infinite;
+}
+
+.upload-icon-ring::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 1px solid rgba(79,142,247,0.1);
+  border-radius: 24px;
+  animation: ringPulse 3s ease-in-out infinite 0.5s;
+}
+
+@keyframes ringPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.05); opacity: 0.7; }
+}
+
+.upload-icon-animated svg {
+  position: relative;
+  z-index: 2;
+  transition: transform 0.3s;
+}
+
+.upload-card-animated:hover .upload-icon-animated svg {
+  transform: scale(1.1) rotate(-4deg);
+}
+
+.upload-card-animated h2 {
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.upload-card-animated p {
+  color: var(--text2);
+  font-size: 0.9rem;
+}
+
+.upload-hint-animated {
+  font-size: 0.78rem;
+  color: var(--text3);
+  margin-top: 1.2rem;
+  padding: 0.6rem 1.2rem;
+  background: var(--bg3);
+  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+}
+
+.hint-icon {
+  font-size: 0.9rem;
+}
+
+.hint-divider {
+  color: var(--text3);
+  opacity: 0.5;
+}
+
+.upload-features {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.upload-feature {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.upload-feature-icon {
+  font-size: 1.3rem;
+  opacity: 0.8;
+}
+
+.upload-feature-text {
+  font-size: 0.7rem;
+  color: var(--text3);
+  font-weight: 500;
+}
+
+/* Trust badges */
+.upload-trust {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  animation: fadeUp 0.6s ease 0.7s both;
+}
+
+.trust-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--text2);
+}
+
+.trust-item svg {
+  flex-shrink: 0;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .upload-headline { font-size: 1.8rem; }
+  .upload-features { gap: 1rem; }
+  .float-element { display: none; }
+  .upload-trust { gap: 1rem; }
+}
+
+</style>
+<base target="_blank">
+</head>
+<body>
+<div class="toast-container" id="toastContainer"></div>
+<div id="confettiContainer" class="confetti-container"></div>
+
+<aside class="sidebar">
+  <div class="logo">Forecast<span>IQ</span><span class="version">v3.0</span></div>
+  <nav class="nav">
+    <button class="nav-item active" id="navUpload" onclick="showSection('upload',this)">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Upload
+    </button>
+    <div class="nav-section">Analysis</div>
+    <button class="nav-item" id="navDashboard" onclick="showSection('dashboard',this)" style="opacity:0.4;pointer-events:none" disabled>
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-item" id="navIntel" onclick="showSection('intel',this)" style="opacity:0.4;pointer-events:none" disabled>
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      Series intelligence
+    </button>
+    <button class="nav-item" id="navModels" onclick="showSection('models',this)" style="opacity:0.4;pointer-events:none" disabled>
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      Models
+    </button>
+    <button class="nav-item" id="navData" onclick="showSection('data',this)" style="opacity:0.4;pointer-events:none" disabled>
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+      Data preview
+    </button>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="status-pill"><div class="status-dot"></div>System online · v3.0.0</div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div class="topbar-title"><div class="live-dot"></div>ForecastIQ Dashboard</div>
+    <div class="topbar-actions">
+      <button class="btn" onclick="resetApp()">New analysis</button>
+      <a href="/" class="btn">Home</a>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- UPLOAD — Animated Background -->
+    <div class="section active" id="sectionUpload">
+      <div class="upload-hero">
+        <!-- Animated background layers -->
+        <div class="bg-grid"></div>
+        <div class="bg-orb orb-1"></div>
+        <div class="bg-orb orb-2"></div>
+        <div class="bg-orb orb-3"></div>
+        <div class="bg-orb orb-4"></div>
+        <canvas class="particle-canvas" id="particleCanvas"></canvas>
+
+        <!-- Floating data visualization elements -->
+        <div class="float-element float-1">
+          <div class="float-mini-chart">
+            <div class="mini-bar" style="height:30%"></div>
+            <div class="mini-bar" style="height:60%"></div>
+            <div class="mini-bar" style="height:45%"></div>
+            <div class="mini-bar" style="height:80%"></div>
+            <div class="mini-bar" style="height:55%"></div>
+            <div class="mini-bar" style="height:90%"></div>
+            <div class="mini-bar" style="height:70%"></div>
+          </div>
+        </div>
+        <div class="float-element float-2">
+          <div class="float-line-chart">
+            <svg viewBox="0 0 100 40" preserveAspectRatio="none">
+              <path d="M0,35 Q10,30 20,25 T40,20 T60,15 T80,10 T100,5" fill="none" stroke="var(--accent)" stroke-width="2" opacity="0.6"/>
+              <path d="M0,35 Q10,30 20,25 T40,20 T60,15 T80,10 T100,5" fill="url(#grad1)" stroke="none" opacity="0.2"/>
+              <defs><linearGradient id="grad1" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" style="stop-color:var(--accent);stop-opacity:0.5"/><stop offset="100%" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs>
+            </svg>
+          </div>
+        </div>
+        <div class="float-element float-3">
+          <div class="float-stat">
+            <div class="float-stat-label">Models</div>
+            <div class="float-stat-value">4 + 1</div>
+          </div>
+        </div>
+        <div class="float-element float-4">
+          <div class="float-stat">
+            <div class="float-stat-label">Trend</div>
+            <div class="float-stat-value" style="color:var(--green)">↑ Up</div>
+          </div>
+        </div>
+        <div class="float-element float-5">
+          <div class="float-dots">
+            <div class="float-dot" style="background:var(--accent)"></div>
+            <div class="float-dot" style="background:var(--green)"></div>
+            <div class="float-dot" style="background:var(--amber)"></div>
+            <div class="float-dot" style="background:var(--purple)"></div>
+          </div>
+        </div>
+
+        <!-- Main content -->
+        <div class="upload-center-animated">
+          <div class="upload-badge">
+            <span class="upload-badge-dot"></span>
+            Hybrid forecast engine
+          </div>
+
+          <h1 class="upload-headline">Forecasts tested<br><span class="upload-gradient-text">before you trust them</span></h1>
+          <p class="upload-subtitle">Upload any time-series CSV and see how four models compare with simply repeating the last value.</p>
+
+          <div class="upload-card-animated" id="dropZone" onclick="document.getElementById('fileInput').click()">
+            <input type="file" id="fileInput" accept=".csv" style="display:none" onchange="handleFile(this.files[0])">
+            <div class="upload-glow"></div>
+            <div class="upload-icon-animated">
+              <div class="upload-icon-ring"></div>
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </div>
+            <h2>Drop your CSV file here</h2>
+            <p>or click to browse from your computer</p>
+            <div class="upload-hint-animated">
+              <span class="hint-icon">📁</span>
+              Any CSV with a date column + numeric values
+              <span class="hint-divider">·</span>
+              <span class="hint-icon">⚡</span>
+              Auto-detects columns
+            </div>
+            <div class="upload-features">
+              <div class="upload-feature">
+                <div class="upload-feature-icon">🤖</div>
+                <div class="upload-feature-text">4 ML Models</div>
+              </div>
+              <div class="upload-feature">
+                <div class="upload-feature-icon">📊</div>
+                <div class="upload-feature-text">Hybrid Forecast</div>
+              </div>
+              <div class="upload-feature">
+                <div class="upload-feature-icon">🔒</div>
+                <div class="upload-feature-text">Free to use</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="upload-trust">
+            <div class="trust-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+              Files aren’t saved
+            </div>
+            <div class="trust-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+              Tested on unseen data
+            </div>
+            <div class="trust-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+              Export to CSV
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOADING -->
+    <div class="section hidden" id="sectionLoading">
+      <div class="loading-screen">
+        <div class="ring-wrap">
+          <svg width="120" height="120" viewBox="0 0 120 120">
+            <circle class="ring-bg" cx="60" cy="60" r="54"/>
+            <circle class="ring-fill" id="ringFill" cx="60" cy="60" r="54"/>
+          </svg>
+          <div class="ring-text" id="ringPct">0%</div>
+        </div>
+        <div>
+          <div style="font-size:1.1rem;font-weight:600;margin-bottom:6px;" id="loadingTitle">Analyzing series...</div>
+          <div style="font-size:0.85rem;color:var(--text2)">Computing intelligence features · Training 4 ML models in parallel</div>
+        </div>
+        <div class="model-pills">
+          <div class="model-pill" id="pillARIMA"><div class="pill-dot"></div>Classic Trend</div>
+          <div class="model-pill" id="pillXGBoost"><div class="pill-dot"></div>Pattern Hunter</div>
+          <div class="model-pill" id="pillProphet"><div class="pill-dot"></div>Calendar Wise</div>
+          <div class="model-pill" id="pillLSTM"><div class="pill-dot"></div>Deep Memory</div>
+          <div class="model-pill" id="pillEnsemble"><div class="pill-dot"></div>Hybrid Forecast</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DASHBOARD — HYBRID ENSEMBLE DEFAULT -->
+    <div class="section hidden" id="sectionDashboard">
+      <div class="stats-row" id="statsRow"></div>
+
+      <!-- HYBRID ENSEMBLE HERO -->
+      <div class="ensemble-hero" id="ensembleHero">
+        <div class="ensemble-badge-hero" id="ensembleBadge">Beat the baseline</div>
+        <div class="ensemble-title">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          Hybrid Forecast
+        </div>
+        <div class="ensemble-subtitle" id="ensembleSubtitle"></div>
+        <div class="ensemble-metrics" id="ensembleMetrics"></div>
+        <div class="ensemble-confidence" id="ensembleConfidence"></div>
+      </div>
+
+      <!-- DRIFT ALERT -->
+      <div class="drift-alert hidden" id="driftAlert">
+        <div class="drift-icon" id="driftIcon">ℹ️</div>
+        <div class="drift-content">
+          <div class="drift-title" id="driftTitle">First upload</div>
+          <div class="drift-desc" id="driftDesc">Upload more data to enable drift detection.</div>
+        </div>
+        <div class="drift-score" id="driftScoreBadge">—</div>
+      </div>
+
+      <!-- AI ANALYSIS -->
+      <div class="ai-panel">
+        <div class="ai-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span id="summaryLabel">Summary</span>
+        </div>
+        <div class="ai-text" id="aiText">Writing the summary...</div>
+      </div>
+
+      <!-- SMART ROUTER -->
+      <div class="router-panel">
+        <div class="router-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+          Smart model router
+        </div>
+        <div class="router-explanation" id="routerExplanation">Analyzing series characteristics...</div>
+        <div class="weight-bars" id="weightBars"></div>
+      </div>
+
+      <!-- MAIN CHART -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Historical data and forecast
+          </div>
+        </div>
+        <div class="chart-wrap" id="mainChart"></div>
+      </div>
+
+      <!-- EXPERT MODE TOGGLE -->
+      <div style="text-align:center;margin:2rem 0;">
+        <button class="btn-toggle" id="expertToggle" onclick="toggleExpertMode()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Show how it works — Expert Mode
+        </button>
+      </div>
+
+      <!-- EXPERT PANEL (hidden by default) -->
+      <div class="expert-panel hidden" id="expertPanel">
+        <div class="expert-header">
+          <div class="expert-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            Expert Mode — Individual models
+          </div>
+        </div>
+        <div class="expert-subtitle">These 4 specialized models were trained on your data. Each was tested on the same final stretch of your data, which it had not seen.</div>
+        <div class="model-grid" id="expertModelGrid"></div>
+        <div style="margin-top:1.5rem;">
+          <div class="panel-head">
+            <div class="panel-title">Model comparison chart</div>
+          </div>
+          <div class="chart-wrap" id="expertChart"></div>
+        </div>
+        <button class="dl-all-btn" onclick="downloadAll()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download all forecasts
+        </button>
+      </div>
+    </div>
+
+    <!-- INTELLIGENCE -->
+    <div class="section hidden" id="sectionIntel">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">What your data looks like</div>
+        </div>
+        <div class="intel-grid" id="intelGrid"></div>
+      </div>
+      <div class="router-panel">
+        <div class="router-label">Routing decision</div>
+        <div class="router-explanation" id="routerExplanation2">Analyzing...</div>
+        <div class="weight-bars" id="weightBars2"></div>
+      </div>
+    </div>
+
+    <!-- MODELS (expert view full page) -->
+    <div class="section hidden" id="sectionModels">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Model comparison</div>
+        </div>
+        <div class="model-grid" id="modelGrid"></div>
+        <button class="dl-all-btn" onclick="downloadAll()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download all forecasts
+        </button>
+      </div>
+    </div>
+
+    <!-- DATA PREVIEW -->
+    <div class="section hidden" id="sectionData">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Data preview</div>
+          <span style="font-size:0.8rem;color:var(--text2)" id="rowCountLabel"></span>
+        </div>
+        <div class="preview-wrap">
+          <table class="preview-table"><thead id="previewHead"></thead><tbody id="previewBody"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ==================== PARTICLE NETWORK ANIMATION ====================
+(function initParticles() {
+  const canvas = document.getElementById('particleCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  let animationId;
+
+  function resize() {
+    canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+    canvas.height = canvas.offsetHeight * window.devicePixelRatio;
+    ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  }
+
+  class Particle {
+    constructor() {
+      this.x = Math.random() * canvas.offsetWidth;
+      this.y = Math.random() * canvas.offsetHeight;
+      this.vx = (Math.random() - 0.5) * 0.4;
+      this.vy = (Math.random() - 0.5) * 0.4;
+      this.radius = Math.random() * 2 + 1;
+      this.opacity = Math.random() * 0.3 + 0.1;
+    }
+
+    update() {
+      this.x += this.vx;
+      this.y += this.vy;
+      if (this.x < 0 || this.x > canvas.offsetWidth) this.vx *= -1;
+      if (this.y < 0 || this.y > canvas.offsetHeight) this.vy *= -1;
+    }
+
+    draw() {
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(79, 142, 247, ${this.opacity})`;
+      ctx.fill();
+    }
+  }
+
+  function init() {
+    resize();
+    particles = [];
+    const count = Math.min(80, Math.floor(canvas.offsetWidth * canvas.offsetHeight / 12000));
+    for (let i = 0; i < count; i++) particles.push(new Particle());
+  }
+
+  function drawConnections() {
+    const maxDist = 120;
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < maxDist) {
+          const opacity = (1 - dist / maxDist) * 0.15;
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.strokeStyle = `rgba(79, 142, 247, ${opacity})`;
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  function animate() {
+    ctx.clearRect(0, 0, canvas.offsetWidth, canvas.offsetHeight);
+    particles.forEach(p => { p.update(); p.draw(); });
+    drawConnections();
+    animationId = requestAnimationFrame(animate);
+  }
+
+  init();
+  animate();
+  window.addEventListener('resize', () => { resize(); init(); });
+
+  // Stop animation when not on upload page to save CPU
+  const observer = new MutationObserver(() => {
+    const uploadSection = document.getElementById('sectionUpload');
+    if (uploadSection && uploadSection.classList.contains('active')) {
+      if (!animationId) animate();
+    } else {
+      if (animationId) { cancelAnimationFrame(animationId); animationId = null; }
+    }
+  });
+  observer.observe(document.body, { attributes: true, subtree: true });
+})();
+
+
+// ==================== CONFIG ====================
+const FRIENDLY_NAMES = {
+  'ARIMA': 'Classic Trend',
+  'XGBoost': 'Pattern Hunter',
+  'Prophet': 'Calendar Wise',
+  'LSTM': 'Deep Memory',
+  'Baseline': 'Simple Baseline',
+  'Ensemble': 'Hybrid Forecast'
+};
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const pctText = v => v === null || v === undefined ? 'n/a' : v + '%';
+
+const FRIENDLY_DESC = {
+  'ARIMA': 'Projects forward from the most recent movements',
+  'XGBoost': 'Finds hidden patterns from recent history',
+  'Prophet': 'Looks for weekly and yearly cycles',
+  'LSTM': 'A small neural network that learns from recent sequences',
+  'Baseline': 'Repeats the last value. A useful model should beat it',
+  'Ensemble': 'Blends the models using weights chosen from the shape of your data'
+};
+
+const MODEL_ICONS = {
+  'ARIMA': '📉',
+  'XGBoost': '🌲',
+  'Prophet': '📅',
+  'LSTM': '🧠',
+  'Baseline': '➖',
+  'Ensemble': '⚡'
+};
+
+const MODEL_COLORS = {
+  'ARIMA': '#ef4444',
+  'XGBoost': '#22c55e',
+  'Prophet': '#f59e0b',
+  'LSTM': '#a855f7',
+  'Baseline': '#94a3b8',
+  'Ensemble': '#06b6d4'
+};
+
+let currentForecasts = null;
+let currentFile = null;
+let currentIntelligence = null;
+let currentRouting = null;
+let currentRecommendation = null;
+let expertModeOpen = false;
+
+// ==================== UTILS ====================
+const drop = document.getElementById('dropZone');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); document.querySelector('.upload-card-animated')?.classList.add('drag'); });
+drop.addEventListener('dragleave', () => { drop.classList.remove('drag'); document.querySelector('.upload-card-animated')?.classList.remove('drag'); });
+drop.addEventListener('drop', e => {
+  e.preventDefault(); drop.classList.remove('drag'); document.querySelector('.upload-card-animated')?.classList.remove('drag');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+
+function showSection(name, btn) {
+  document.querySelectorAll('.section').forEach(s => { s.classList.remove('active'); s.classList.add('hidden'); });
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const section = document.getElementById('section' + name.charAt(0).toUpperCase() + name.slice(1));
+  if (section) { section.classList.remove('hidden'); section.classList.add('active'); }
+  if (btn) btn.classList.add('active');
+  if (name === 'models' && currentForecasts) renderModels(currentForecasts);
+  window.dispatchEvent(new Event('resize'));
+}
+
+function enableNav() {
+  ['navDashboard', 'navIntel', 'navModels', 'navData'].forEach(id => {
+    const el = document.getElementById(id);
+    el.style.opacity = '1'; el.style.pointerEvents = 'auto'; el.disabled = false;
+  });
+}
+
+function setProgress(pct) {
+  const r = document.getElementById('ringFill');
+  r.style.strokeDashoffset = 339 - (339 * pct / 100);
+  document.getElementById('ringPct').textContent = Math.round(pct) + '%';
+}
+
+function setPill(model, state) {
+  const el = document.getElementById('pill' + model);
+  if (!el) return;
+  el.className = 'model-pill ' + state;
+  const dot = el.querySelector('.pill-dot');
+  dot.className = 'pill-dot' + (state === 'running' ? ' spin' : '');
+}
+
+function toast(msg, type = 'info') {
+  const w = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  const icons = { success: '✓', error: '✗', info: 'ℹ' };
+  t.textContent = `${icons[type] || 'ℹ'} ${msg}`;
+  w.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.3s'; setTimeout(() => t.remove(), 300); }, 4000);
+}
+
+function animateNum(el, target, dur = 1200, suffix = '') {
+  const start = performance.now();
+  const isFloat = !Number.isInteger(target);
+  (function tick(now) {
+    const p = Math.min((now - start) / dur, 1);
+    const e = 1 - Math.pow(1 - p, 4);
+    const v = target * e;
+    el.textContent = (isFloat ? v.toFixed(2) : Math.round(v).toLocaleString()) + suffix;
+    if (p < 1) requestAnimationFrame(tick);
+  })(start);
+}
+
+function triggerConfetti() {
+  const container = document.getElementById('confettiContainer');
+  container.innerHTML = '';
+  const colors = ['#4f8ef7', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4'];
+  for (let i = 0; i < 24; i++) {
+    const piece = document.createElement('span');
+    piece.className = 'confetti-piece';
+    piece.style.background = colors[i % colors.length];
+    piece.style.left = Math.random() * 100 + '%';
+    piece.style.top = '-10px';
+    piece.style.transform = `rotate(${Math.random() * 360}deg)`;
+    piece.style.animationDuration = 1.8 + Math.random() * 1.2 + 's';
+    piece.style.opacity = '0.9';
+    container.appendChild(piece);
+  }
+  setTimeout(() => container.innerHTML = '', 2400);
+}
+
+// ==================== MAIN FLOW ====================
+async function handleFile(file) {
+  if (!file || !file.name.toLowerCase().endsWith('.csv')) { toast('Please upload a CSV file', 'error'); return; }
+  currentFile = file;
+  document.getElementById('sectionUpload').classList.remove('active');
+  document.getElementById('sectionLoading').classList.remove('hidden');
+  document.getElementById('sectionLoading').classList.add('active');
+  setProgress(5);
+  document.getElementById('loadingTitle').textContent = 'Analyzing series structure...';
+
+  try {
+    const fd1 = new FormData();
+    fd1.append('file', file);
+    const r1 = await fetch('/upload', { method: 'POST', body: fd1 });
+    const d1 = await r1.json();
+    if (d1.error) throw new Error(d1.error);
+    setProgress(20);
+
+    document.getElementById('loadingTitle').textContent = 'Running smart router...';
+    setPill('ARIMA', 'running');
+    setPill('XGBoost', 'running');
+    setPill('Prophet', 'running');
+    setPill('LSTM', 'running');
+    setPill('Ensemble', 'running');
+    setProgress(35);
+
+    document.getElementById('loadingTitle').textContent = 'Training 4 models in parallel...';
+    const fd2 = new FormData();
+    fd2.append('file', file);
+    fd2.append('date_col', d1.date_col);
+    fd2.append('value_col', d1.value_col);
+    fd2.append('forecast_days', '30');
+    const r2 = await fetch('/analyze', { method: 'POST', body: fd2 });
+    const d2 = await r2.json();
+
+    if (d2.error || !r2.ok) throw new Error(d2.error || 'The analysis failed.');
+    setProgress(90);
+
+    ['ARIMA', 'XGBoost', 'Prophet', 'LSTM', 'Ensemble'].forEach(m => {
+      const res = d2.forecasts[m];
+      setPill(m, res && !res.error && res.status !== 'error' ? 'done' : 'error');
+    });
+    setProgress(100);
+    document.getElementById('loadingTitle').textContent = 'Complete!';
+
+    setTimeout(() => {
+      document.getElementById('sectionLoading').classList.remove('active');
+      document.getElementById('sectionLoading').classList.add('hidden');
+      currentForecasts = d2.forecasts;
+      currentIntelligence = d2.intelligence;
+      currentRouting = d2.routing;
+      renderDashboard(d2, d1);
+      enableNav();
+      showSection('dashboard', document.getElementById('navDashboard'));
+      toast('Analysis complete — Hybrid Forecast ready', 'success');
+        }, 600);
+  } catch (e) {
+    toast(e.message, 'error');
+    resetApp();
+  }
+}
+
+// ==================== RENDER DASHBOARD ====================
+function renderDashboard(d2, d1) {
+  window.lastChartData = d2.chart_data;
+  renderStats(d2.stats);
+  renderEnsembleHero(d2.forecasts, { recommendation: d2.routing.recommended_primary });
+  renderDriftAlert(d2.drift);
+  document.getElementById('aiText').textContent = d2.summary;
+  document.getElementById('summaryLabel').textContent = d2.summary_by_ai ? 'AI summary' : 'Summary';
+  renderRouter(d2.routing, 'routerExplanation', 'weightBars');
+  renderRouter(d2.routing, 'routerExplanation2', 'weightBars2');
+  renderMainChart(d2.chart_data, d2.forecasts);
+  renderIntelligence(d2.intelligence);
+  renderExpertModels(d2.forecasts, { recommendation: d2.routing.recommended_primary });
+  renderPreview(d1.preview, d1.columns, d1.rows);
+}
+
+// ==================== ENSEMBLE HERO ====================
+function renderEnsembleHero(forecasts, recommendation) {
+  const ens = forecasts['Ensemble'];
+  const metricsDiv = document.getElementById('ensembleMetrics');
+  const confDiv = document.getElementById('ensembleConfidence');
+  const sub = document.getElementById('ensembleSubtitle');
+
+  if (!ens || ens.error || ens.status === 'error') {
+    sub.textContent = 'The Hybrid Forecast could not be generated. Check individual models below.';
+    document.getElementById('ensembleBadge').classList.add('hidden');
+    metricsDiv.innerHTML = '<div class="ensemble-metric"><div class="ensemble-metric-label">Status</div><div class="ensemble-metric-value" style="color:var(--red)">Error</div></div>';
+    confDiv.innerHTML = '';
+    return;
+  }
+
+  // Calculate trend direction from forecast
+  const fcast = ens.forecast || [];
+  const lastValue = window.lastChartData.historical.y.at(-1);
+  const trendDir = fcast.length > 1 ? (fcast[fcast.length - 1] > lastValue ? 'up' : 'down') : 'flat';
+  const trendIcon = trendDir === 'up' ? '↑' : trendDir === 'down' ? '↓' : '→';
+  const trendColor = trendDir === 'up' ? 'var(--green)' : trendDir === 'down' ? 'var(--red)' : 'var(--amber)';
+
+  const base = forecasts.Baseline?.mape;
+  const beats = base != null && ens.mape != null && ens.mape < base;
+
+  const used = Object.keys(ens.weights_used || {}).map(k => FRIENDLY_NAMES[k] || k);
+  sub.textContent = `Blended from ${used.join(', ')}, weighted by the shape of your data.`;
+
+  metricsDiv.innerHTML = `
+    <div class="ensemble-metric">
+      <div class="ensemble-metric-label">After ${fcast.length} periods</div>
+      <div class="ensemble-metric-value" style="color:${trendColor}">${trendIcon} ${Math.abs(fcast[fcast.length - 1] - lastValue).toFixed(2)}</div>
+      <div class="ensemble-metric-sub">Change from the last value</div>
+    </div>
+    <div class="ensemble-metric">
+      <div class="ensemble-metric-label">Avg forecast</div>
+      <div class="ensemble-metric-value">${(fcast.reduce((a, b) => a + b, 0) / fcast.length).toFixed(2)}</div>
+      <div class="ensemble-metric-sub">Mean of predictions</div>
+    </div>
+    <div class="ensemble-metric">
+      <div class="ensemble-metric-label">Average miss in test</div>
+      <div class="ensemble-metric-value" style="color:var(--accent)">${pctText(ens.mape)}</div>
+      <div class="ensemble-metric-sub">MAPE on data the models hadn’t seen</div>
+    </div>
+    <div class="ensemble-metric">
+      <div class="ensemble-metric-label">Simple baseline</div>
+      <div class="ensemble-metric-value">${pctText(base)}</div>
+      <div class="ensemble-metric-sub">Miss from repeating the last value</div>
+    </div>
+  `;
+
+  document.getElementById('ensembleBadge').classList.toggle('hidden', !beats);
+  confDiv.textContent = base == null ? '' : beats
+    ? 'The blend beat the simple baseline in testing.'
+    : 'The blend did not beat the simple baseline in testing, so treat this forecast with caution.';
+}
+
+// ==================== DRIFT ALERT ====================
+function renderDriftAlert(drift) {
+  const el = document.getElementById('driftAlert');
+  if (!drift) { el.classList.add('hidden'); return; }
+
+  const icon = document.getElementById('driftIcon');
+  const title = document.getElementById('driftTitle');
+  const desc = document.getElementById('driftDesc');
+  const badge = document.getElementById('driftScoreBadge');
+
+  el.classList.remove('hidden', 'warning', 'danger', 'ok', 'info');
+
+  if (drift.status === 'no_baseline') {
+    el.classList.add('info');
+    icon.textContent = 'ℹ️';
+    title.textContent = 'First upload';
+    desc.textContent = drift.message || 'No baseline set. Upload more data to enable drift detection.';
+    badge.textContent = '—';
+    badge.style.background = 'var(--accent2)';
+    badge.style.color = 'var(--accent)';
+  } else if (drift.status === 'insufficient_data') {
+    el.classList.add('info');
+    icon.textContent = 'ℹ️';
+    title.textContent = 'Insufficient data';
+    desc.textContent = drift.message || 'Not enough data for drift test.';
+    badge.textContent = '—';
+    badge.style.background = 'var(--accent2)';
+    badge.style.color = 'var(--accent)';
+  } else if (drift.drift_detected) {
+    el.classList.add('warning');
+    icon.textContent = '⚠️';
+    title.textContent = 'Recent behaviour has changed';
+    desc.textContent = drift.message || 'Potential distribution change detected. Model may need retraining.';
+    badge.textContent = (drift.drift_score || 0).toFixed(0) + '/100';
+    badge.style.background = 'var(--amber2)';
+    badge.style.color = 'var(--amber)';
+  } else {
+    el.classList.add('ok');
+    icon.textContent = '✓';
+    title.textContent = 'Data stable';
+    desc.textContent = drift.message || 'Data distribution is stable. Model is reliable.';
+    badge.textContent = (drift.drift_score || 0).toFixed(0) + '/100';
+    badge.style.background = 'var(--green2)';
+    badge.style.color = 'var(--green)';
+  }
+}
+
+// ==================== STATS ====================
+function renderStats(stats) {
+  const items = [
+    { icon: '💰', label: 'Current value', val: stats.current, suffix: '', sub: (stats.change_pct > 0 ? '↑ ' : '↓ ') + Math.abs(stats.change_pct) + '% since the start', cls: stats.change_pct >= 0 ? 'up' : 'down' },
+    { icon: '📊', label: 'Average', val: stats.mean, suffix: '', sub: stats.count + ' data points', cls: '' },
+    { icon: '📈', label: 'All-time high', val: stats.max, suffix: '', sub: '↑ Peak', cls: 'up' },
+    { icon: '📉', label: 'All-time low', val: stats.min, suffix: '', sub: '↓ Trough', cls: 'down' },
+    { icon: '⚡', label: 'Volatility', val: stats.volatility, suffix: '%', sub: 'Coefficient of variation', cls: 'neutral' },
+    { icon: '📐', label: 'Trend', val: null, display: stats.trend, suffix: '', sub: 'Linear regression slope', cls: stats.trend === 'Upward' ? 'up' : stats.trend === 'Downward' ? 'down' : 'neutral' }
+  ];
+  const grid = document.getElementById('statsRow');
+  grid.innerHTML = items.map((it, i) => `<div class="stat-card" style="animation:fadeUp 0.5s ease ${i * 0.07}s both"><div class="stat-icon">${it.icon}</div><div class="stat-label">${it.label}</div><div class="stat-value" id="sv${i}">${it.display || '0'}</div><div class="stat-sub ${it.cls}">${it.sub}</div></div>`).join('');
+  items.forEach((it, i) => { if (it.val !== null) { const el = document.getElementById('sv' + i); animateNum(el, it.val, 1200, it.suffix); } });
+}
+
+// ==================== ROUTER ====================
+function validateRouter(routing) {
+  if (!routing || !routing.weights) return false;
+  const total = Object.values(routing.weights).reduce((sum, v) => sum + v, 0);
+  return Math.abs(total - 1) < 0.12;
+}
+
+function renderRouter(routing, expId, barsId) {
+  if (!routing) return;
+  let explanation = routing.explanation || '';
+  if (!validateRouter(routing)) {
+    explanation += explanation ? ' ' : '';
+    explanation += 'Router weights are imbalanced — verify the routing model output.';
+  }
+  document.getElementById(expId).textContent = explanation;
+  const colors = { ARIMA: '#4f8ef7', XGBoost: '#22c55e', Prophet: '#f59e0b', LSTM: '#a855f7', Ensemble: '#06b6d4' };
+  const weights = routing.weights || {};
+  document.getElementById(barsId).innerHTML = Object.entries(weights).map(([m, w]) =>
+    `<div class="weight-bar-item"><div class="weight-bar-label"><span class="weight-bar-name">${FRIENDLY_NAMES[m] || m}</span><span class="weight-bar-pct">${Math.round(w * 100)}%</span></div><div class="weight-bar-track"><div class="weight-bar-fill" style="width:0%;background:${colors[m] || 'var(--accent)'}" data-target="${w * 100}"></div></div></div>`
+  ).join('');
+  setTimeout(() => { document.querySelectorAll(`#${barsId} .weight-bar-fill`).forEach(el => { el.style.width = el.dataset.target + '%'; }); }, 100);
+}
+
+// ==================== MAIN CHART (Ensemble focus) ====================
+function renderMainChart(chartData, forecasts) {
+  const traces = [{
+    x: chartData.historical.x,
+    y: chartData.historical.y,
+    mode: 'lines',
+    name: 'Historical',
+    line: { color: '#4f8ef7', width: 2 },
+    hovertemplate: '<b>%{x}</b><br>Value: %{y:,.2f}<extra></extra>'
+  }];
+
+  const ens = forecasts['Ensemble'];
+  if (ens && ens.forecast && !ens.error && ens.status !== 'error') {
+    // Confidence band
+    if (ens.range_upper && ens.range_lower) {
+      traces.push({
+        x: [...ens.dates, ...[...ens.dates].reverse()],
+        y: [...ens.range_upper, ...[...ens.range_lower].reverse()],
+        fill: 'toself',
+        fillcolor: 'rgba(6,182,212,0.12)',
+        line: { color: 'transparent' },
+        name: 'Typical miss (±2 × test error)',
+        showlegend: true,
+        hoverinfo: 'skip'
+      });
+    }
+    // Ensemble line (thick, prominent)
+    traces.push({
+      x: ens.dates,
+      y: ens.forecast,
+      mode: 'lines',
+      name: 'Hybrid Forecast',
+      line: { color: '#06b6d4', width: 3 },
+      hovertemplate: '<b>%{x}</b><br>Hybrid: %{y:,.2f}<extra></extra>'
+    });
+  }
+
+  const layout = {
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    font: { color: '#8b90a0', family: 'Inter,sans-serif', size: 11 },
+    xaxis: { gridcolor: 'rgba(255,255,255,0.04)', zerolinecolor: 'rgba(255,255,255,0.04)', tickfont: { size: 10 } },
+    yaxis: { gridcolor: 'rgba(255,255,255,0.04)', zerolinecolor: 'rgba(255,255,255,0.04)', tickfont: { size: 10 } },
+    legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.12, bgcolor: 'rgba(12,14,19,0.8)', bordercolor: 'rgba(255,255,255,0.07)', borderwidth: 1, font: { size: 11 } },
+    margin: { t: 20, r: 20, b: 70, l: 60 },
+    hovermode: 'x unified'
+  };
+  Plotly.newPlot('mainChart', traces, layout, { responsive: true, displaylogo: false });
+}
+
+// ==================== EXPERT CHART (all models) ====================
+function renderExpertChart(chartData, forecasts) {
+  const traces = [{
+    x: chartData.historical.x,
+    y: chartData.historical.y,
+    mode: 'lines',
+    name: 'Historical',
+    line: { color: '#4f8ef7', width: 2 },
+    hovertemplate: '<b>%{x}</b><br>Value: %{y:,.2f}<extra></extra>'
+  }];
+
+  for (const [model, data] of Object.entries(chartData.forecasts || {})) {
+    if (!data || !data.x || !data.y) continue;
+    const isEns = model === 'Ensemble';
+    traces.push({
+      x: data.x,
+      y: data.y,
+      mode: 'lines',
+      name: (FRIENDLY_NAMES[model] || model) + (isEns ? '' : ''),
+      line: { color: MODEL_COLORS[model] || '#888', width: isEns ? 3 : 1.5, dash: isEns ? 'solid' : 'dash' },
+      hovertemplate: `<b>%{x}</b><br>${FRIENDLY_NAMES[model] || model}: %{y:,.2f}<extra></extra>`
+    });
+  }
+
+  const layout = {
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    font: { color: '#8b90a0', family: 'Inter,sans-serif', size: 11 },
+    xaxis: { gridcolor: 'rgba(255,255,255,0.04)', zerolinecolor: 'rgba(255,255,255,0.04)', tickfont: { size: 10 } },
+    yaxis: { gridcolor: 'rgba(255,255,255,0.04)', zerolinecolor: 'rgba(255,255,255,0.04)', tickfont: { size: 10 } },
+    legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.12, bgcolor: 'rgba(12,14,19,0.8)', bordercolor: 'rgba(255,255,255,0.07)', borderwidth: 1, font: { size: 11 } },
+    margin: { t: 20, r: 20, b: 70, l: 60 },
+    hovermode: 'x unified'
+  };
+  Plotly.newPlot('expertChart', traces, layout, { responsive: true, displaylogo: false });
+}
+
+// ==================== INTELLIGENCE ====================
+function renderIntelligence(intel) {
+  if (!intel || intel.error) return;
+  const items = [
+    { label: 'Hurst exponent', val: intel.hurst_exponent, desc: intel.hurst_interpretation, bar: intel.hurst_exponent, color: '#4f8ef7' },
+    { label: 'Seasonality', val: intel.seasonality_strength, desc: intel.dominant_period_days ? `Repeats about every ${intel.dominant_period_days} rows` : 'No dominant period', bar: intel.seasonality_strength, color: '#f59e0b' },
+    { label: 'ADF p-value', val: intel.adf_pvalue, desc: intel.stationarity_label, bar: 1 - intel.adf_pvalue, color: intel.is_stationary ? '#22c55e' : '#ef4444' },
+    { label: 'Autocorr lag-1', val: intel.autocorr_lag1, desc: 'How closely each value follows the last', bar: Math.abs(intel.autocorr_lag1), color: '#a855f7' },
+    { label: 'Autocorr lag-7', val: intel.autocorr_lag7, desc: 'How much changes repeat every 7 rows', bar: Math.abs(intel.autocorr_lag7), color: '#06b6d4' },
+    { label: 'Entropy', val: intel.entropy, desc: intel.entropy_label, bar: intel.entropy, color: '#f59e0b' },
+    { label: 'Trend R²', val: intel.trend_strength_r2, desc: 'Linear trend fit', bar: intel.trend_strength_r2, color: '#22c55e' },
+    { label: 'Volatility', val: (intel.volatility_pct || 0).toFixed(1) + '%', desc: 'Coefficient of variation', bar: Math.min(intel.volatility_pct / 100, 1), color: '#ef4444' }
+  ];
+  document.getElementById('intelGrid').innerHTML = items.map(it =>
+    `<div class="intel-card"><div class="intel-label">${it.label}</div><div class="intel-value">${typeof it.val === 'number' ? it.val.toFixed(3) : it.val}</div><div class="intel-desc">${it.desc}</div><div class="intel-bar"><div class="intel-bar-fill" style="width:0%;background:${it.color}" data-target="${Math.round(it.bar * 100)}"></div></div></div>`
+  ).join('');
+  setTimeout(() => { document.querySelectorAll('.intel-bar-fill').forEach(el => { el.style.width = el.dataset.target + '%'; }); }, 100);
+}
+
+// ==================== EXPERT MODELS (Dashboard toggle) ====================
+function renderExpertModels(forecasts, recommendation) {
+  const grid = document.getElementById('expertModelGrid');
+  const recModel = recommendation?.recommendation;
+  const valid = Object.entries(forecasts).filter(([name, f]) => name !== 'Ensemble' && f.status === 'success' && f.mape != null);
+  const best = valid.length ? valid.sort((a, b) => a[1].mape - b[1].mape)[0] : null;
+  const maxMape = Math.max(...valid.map(([_, f]) => f.mape || 0), 1);
+
+  grid.innerHTML = Object.entries(forecasts).filter(([name]) => name !== 'Ensemble').map(([name, f]) => {
+    const isWinner = best && best[0] === name;
+    const isSmartPick = recModel === name;
+    if (f.error || f.status === 'error') {
+      return `<div class="error-card"><div class="model-header"><div class="model-icon">⚠️</div><div><div class="model-name">${FRIENDLY_NAMES[name] || name}</div><div class="model-desc">${FRIENDLY_DESC[name] || ''}</div></div></div><div class="error-msg">${f.error}</div></div>`;
+    }
+    const pct = f.mape ? Math.round(f.mape / maxMape * 100) : 0;
+    return `<div class="model-card${isWinner ? ' winner' : ''}${isSmartPick ? ' smart-pick' : ''}">
+      ${isWinner ? '<div class="model-winner-badge">Lowest error</div>' : ''}
+      ${isSmartPick ? '<div class="smart-pick-badge">Router’s pick</div>' : ''}
+      <div class="model-header"><div class="model-icon">${MODEL_ICONS[name] || '🔮'}</div><div><div class="model-name">${FRIENDLY_NAMES[name] || name}</div><div class="model-desc">${FRIENDLY_DESC[name] || ''}</div></div></div>
+      <div class="score-pair">
+        <div class="score-box"><div class="s-label">MAPE</div><div class="s-val accent">${pctText(f.mape)}</div></div>
+        <div class="score-box"><div class="s-label">RMSE</div><div class="s-val muted">${f.rmse}</div></div>
+      </div>
+      <div class="model-bar"><div class="model-bar-fill" style="width:0%;background:${MODEL_COLORS[name] || '#888'}" data-target="${pct}"></div></div>
+      <button class="dl-btn" onclick="downloadModel('${name}')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Download CSV</button>
+    </div>`;
+  }).join('');
+  setTimeout(() => { document.querySelectorAll('#expertModelGrid .model-bar-fill').forEach(el => { el.style.width = el.dataset.target + '%'; }); }, 200);
+}
+
+// ==================== FULL MODELS PAGE ====================
+function renderModels(forecasts) {
+  const grid = document.getElementById('modelGrid');
+  const valid = Object.entries(forecasts).filter(([_, f]) => f.status === 'success' && f.mape != null);
+  const best = valid.length ? valid.sort((a, b) => a[1].mape - b[1].mape)[0] : null;
+  const maxMape = Math.max(...valid.map(([_, f]) => f.mape || 0), 1);
+
+  grid.innerHTML = Object.entries(forecasts).map(([name, f]) => {
+    const isWinner = best && best[0] === name;
+    const isEnsemble = name === 'Ensemble';
+    if (f.error || f.status === 'error') {
+      return `<div class="error-card"><div class="model-header"><div class="model-icon">⚠️</div><div><div class="model-name">${FRIENDLY_NAMES[name] || name}</div><div class="model-desc">${FRIENDLY_DESC[name] || ''}</div></div></div><div class="error-msg">${f.error}</div></div>`;
+    }
+    const pct = f.mape ? Math.round(f.mape / maxMape * 100) : 0;
+    return `<div class="model-card${isWinner ? ' winner' : ''}${isEnsemble ? ' ensemble' : ''}">
+      ${isWinner ? '<div class="model-winner-badge">Lowest error</div>' : ''}
+      ${isEnsemble ? '<div class="ensemble-badge">Ensemble</div>' : ''}
+      <div class="model-header"><div class="model-icon">${MODEL_ICONS[name] || '🔮'}</div><div><div class="model-name">${FRIENDLY_NAMES[name] || name}</div><div class="model-desc">${FRIENDLY_DESC[name] || ''}</div></div></div>
+      <div class="score-pair">
+        <div class="score-box"><div class="s-label">MAPE</div><div class="s-val accent">${pctText(f.mape)}</div></div>
+        <div class="score-box"><div class="s-label">RMSE</div><div class="s-val muted">${f.rmse}</div></div>
+      </div>
+      <div class="model-bar"><div class="model-bar-fill" style="width:0%;background:${MODEL_COLORS[name] || '#888'}" data-target="${pct}"></div></div>
+      <button class="dl-btn" onclick="downloadModel('${name}')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Download CSV</button>
+    </div>`;
+  }).join('');
+  setTimeout(() => { document.querySelectorAll('#modelGrid .model-bar-fill').forEach(el => { el.style.width = el.dataset.target + '%'; }); }, 200);
+}
+
+// ==================== PREVIEW ====================
+function renderPreview(preview, cols, rows) {
+  document.getElementById('rowCountLabel').textContent = rows + ' total rows';
+  document.getElementById('previewHead').innerHTML = '<tr>' + cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr>';
+  document.getElementById('previewBody').innerHTML = preview.map(row => '<tr>' + cols.map(c => `<td>${esc(row[c])}</td>`).join('') + '</tr>').join('');
+}
+
+// ==================== EXPERT MODE TOGGLE ====================
+function toggleExpertMode() {
+  const panel = document.getElementById('expertPanel');
+  const btn = document.getElementById('expertToggle');
+  expertModeOpen = !expertModeOpen;
+  if (expertModeOpen) {
+    panel.classList.remove('hidden');
+    btn.classList.add('active');
+    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg> Hide expert details`;
+    // Render expert chart if we have data
+    if (currentForecasts && window.lastChartData) {
+      renderExpertChart(window.lastChartData, currentForecasts);
+    }
+  } else {
+    panel.classList.add('hidden');
+    btn.classList.remove('active');
+    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Show how it works — Expert Mode`;
+  }
+}
+
+// ==================== DOWNLOADS ====================
+async function downloadModel(name) {
+  if (!currentForecasts) return;
+  const fd = new FormData();
+  fd.append('forecasts', JSON.stringify(currentForecasts));
+  fd.append('model_name', name);
+  const r = await fetch('/download', { method: 'POST', body: fd });
+  const blob = await r.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (FRIENDLY_NAMES[name] || name).toLowerCase().replace(/\s+/g, '_') + '_forecast.csv';
+  a.click();
+  toast((FRIENDLY_NAMES[name] || name) + ' forecast downloaded', 'success');
+}
+
+async function downloadAll() {
+  if (!currentForecasts) return;
+  const fd = new FormData();
+  fd.append('forecasts', JSON.stringify(currentForecasts));
+  fd.append('model_name', 'all');
+  const r = await fetch('/download', { method: 'POST', body: fd });
+  const blob = await r.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'all_forecasts.csv';
+  a.click();
+  toast('All forecasts downloaded', 'success');
+}
+
+// ==================== RESET ====================
+function resetApp() {
+  currentForecasts = null; currentFile = null; currentIntelligence = null; currentRouting = null; currentRecommendation = null; expertModeOpen = false;
+  ['navDashboard', 'navIntel', 'navModels', 'navData'].forEach(id => {
+    const el = document.getElementById(id); el.style.opacity = '0.4'; el.style.pointerEvents = 'none'; el.disabled = true;
+  });
+  document.querySelectorAll('.section').forEach(s => { s.classList.remove('active'); s.classList.add('hidden'); });
+  const uploadSection = document.getElementById('sectionUpload');
+  uploadSection.classList.remove('hidden'); uploadSection.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('navUpload').classList.add('active');
+  setProgress(0);
+  document.getElementById('expertPanel').classList.add('hidden');
+  document.getElementById('expertToggle').classList.remove('active');
+  document.getElementById('expertToggle').innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Show how it works — Expert Mode`;
+}
+
+</script>
+</body>
+</html>

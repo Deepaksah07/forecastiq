@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+venv/
+.venv/
+.env*
+*.log
+model_health.json
+baseline_data.json
