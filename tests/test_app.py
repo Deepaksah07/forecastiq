@@ -1,14 +1,17 @@
 import io
+import json
 import re
 import sys
 from pathlib import Path
 
+import httpx2
 import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
+import main  # noqa: E402
 import models_runner  # noqa: E402
 from drift_detector import detect_drift  # noqa: E402
 from main import app  # noqa: E402
@@ -19,8 +22,8 @@ client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
-def no_groq_key(monkeypatch):
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+def no_api_key(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
 
 
 rng = np.random.default_rng(1)
@@ -120,36 +123,48 @@ def test_drivers():
     assert links["ads"]["helps_predict"] and not links["noise"]["helps_predict"]
 
 
-def fake_groq(monkeypatch, answer):
-    """Stand in for Groq, and record what would have been sent to it."""
-    import groq
-    from types import SimpleNamespace as N
-    sent = []
+def fake_claude(monkeypatch, text="", status=200, stop="end_turn"):
+    """Answer the real Anthropic library locally, and record what it would have sent."""
+    import anthropic
+    sent, real = [], anthropic.Anthropic
 
-    def create(**request):
-        sent.append(request)
-        if isinstance(answer, Exception):
-            raise answer
-        return N(choices=[N(message=N(content=answer))])
-    monkeypatch.setenv("GROQ_API_KEY", "test")
-    monkeypatch.setattr(groq, "Groq", lambda **_: N(chat=N(completions=N(create=create))))
+    def answer(request):
+        sent.append(json.loads(request.content))
+        blocks = [{"type": "thinking", "thinking": "", "signature": "x"}, {"type": "text", "text": text}]
+        return httpx2.Response(status, json={
+            "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-5-5", "content": blocks,
+            "stop_reason": stop, "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}})
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setitem(main.usage, "count", 0)
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **options: real(
+        **{**options, "max_retries": 0}, http_client=httpx2.Client(transport=httpx2.MockTransport(answer))))
     return sent
 
 
-def test_ai_summary_is_labelled_and_never_sends_rows(monkeypatch):
-    sent = fake_groq(monkeypatch, "Sales are rising.")
+def test_claude_summary_is_labelled_and_never_sends_rows(monkeypatch):
+    sent = fake_claude(monkeypatch, "Sales are rising.")
     body = post("/analyze", csv(n=60), forecast_days=5).json()
     assert (body["summary"], body["summary_by_ai"]) == ("Sales are rising.", True)
+    assert sent[0]["model"] == "claude-haiku-5-5" and sent[0]["output_config"] == {"effort": "low"}
     allowed = [*body["stats"].values(), *(f["mape"] for f in body["forecasts"].values())]
     numbers = re.findall(r"\d+\.\d+", sent[0]["messages"][0]["content"])
     assert numbers and set(numbers) <= {str(v).lstrip("-") for v in allowed}
 
 
-@pytest.mark.parametrize("answer", ["", RuntimeError("model retired")])
-def test_plain_summary_when_ai_is_unavailable(monkeypatch, answer):
-    fake_groq(monkeypatch, answer)
+@pytest.mark.parametrize("problem", [{"text": ""}, {"status": 500}, {"text": "Cut off", "stop": "max_tokens"}])
+def test_plain_summary_when_claude_is_unavailable(monkeypatch, problem):
+    fake_claude(monkeypatch, **problem)
     body = post("/analyze", csv(n=60), forecast_days=5).json()
     assert body["summary"] and body["summary_by_ai"] is False
+
+
+def test_paid_summaries_stop_at_the_daily_limit(monkeypatch):
+    sent = fake_claude(monkeypatch, "Hello.")
+    monkeypatch.setenv("AI_SUMMARIES_PER_DAY", "1")
+    results = {"ARIMA": {"mape": 1.0}, "Baseline": {"mape": 2.0}}
+    stats = {"trend": "Flat", "current": 1.0}
+    assert [main.summarise(stats, results, {})[1] for _ in range(3)] == [True, False, False]
+    assert len(sent) == 1
 
 
 def test_router_only_calls_a_pattern_weekly_when_it_is():

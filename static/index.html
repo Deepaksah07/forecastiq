@@ -1220,7 +1220,7 @@ function renderDashboard(d2, d1) {
   renderEnsembleHero(d2.forecasts, { recommendation: d2.routing.recommended_primary });
   renderDriftAlert(d2.drift);
   document.getElementById('aiText').textContent = d2.summary;
-  document.getElementById('summaryLabel').textContent = d2.summary_by_ai ? 'AI summary' : 'Summary';
+  document.getElementById('summaryLabel').textContent = d2.summary_by_ai ? 'AI summary by Claude' : 'Summary';
   renderRouter(d2.routing, 'routerExplanation', 'weightBars');
   renderRouter(d2.routing, 'routerExplanation2', 'weightBars2');
   renderMainChart(d2.chart_data, d2.forecasts);

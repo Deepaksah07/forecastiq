@@ -32,7 +32,16 @@ Python 3.11 to 3.13.
 
 Open http://localhost:8000. To run the tests: `pip install -r requirements-dev.txt`, then `python -m pytest`.
 
-Written summaries work without any setup. For AI-written ones, set `GROQ_API_KEY`. The default model is `openai/gpt-oss-20b`; set `GROQ_MODEL` to change it. Only summary statistics are sent to Groq, never the rows of your file.
+## AI summaries
+Written summaries work without any setup. To have Claude write them, set these environment variables:
+
+| Variable | Needed | Meaning |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Yes | A key from the [Claude Console](https://platform.claude.com). API use is billed separately from a Claude subscription. |
+| `CLAUDE_MODEL` | No | Default `claude-haiku-5-5` |
+| `AI_SUMMARIES_PER_DAY` | No | Default 200. After that, visitors get the plain summary. |
+
+Only summary statistics are sent to the Claude API, never the rows of your file.
 
 ## Limits
 - One number column at a time, at least 30 rows. Files up to 5 MB; the most recent 3,000 dates are used.

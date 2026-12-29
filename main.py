@@ -3,7 +3,9 @@ import io
 import json
 import logging
 import os
+from datetime import date
 from pathlib import Path
+from threading import Lock
 
 import pandas as pd
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -21,6 +23,7 @@ log = logging.getLogger("forecastiq")
 STATIC = Path(__file__).parent / "static"
 MAX_BYTES = 5 * 1024 * 1024
 MIN_ROWS = 30
+usage, usage_lock = {"day": None, "count": 0}, Lock()
 
 app = FastAPI(title="ForecastIQ", version="3.0.0")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -69,28 +72,40 @@ def plain_summary(stats, results):
     return text
 
 
+def ai_summary_allowed():
+    """Cap paid summaries per day, because anyone can use the public demo."""
+    today = date.today()
+    with usage_lock:
+        if usage["day"] != today:
+            usage.update(day=today, count=0)
+        if usage["count"] >= int(os.getenv("AI_SUMMARIES_PER_DAY", "200")):
+            return False
+        usage["count"] += 1
+        return True
+
+
 def summarise(stats, results, intelligence):
-    """Return a short summary, and whether an AI model wrote it."""
+    """Return a short summary, and whether Claude wrote it."""
     plain = plain_summary(stats, results)
-    key = os.getenv("GROQ_API_KEY")
-    if not key:
+    if not os.getenv("ANTHROPIC_API_KEY") or not ai_summary_allowed():
         return plain, False
     try:
-        from groq import Groq
+        import anthropic
 
-        model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
-        # gpt-oss models reason before answering: keep that brief and out of the reply.
-        reasoning = {"reasoning_effort": "low", "include_reasoning": False} if "gpt-oss" in model else {}
         errors = {k: v["mape"] for k, v in results.items() if v.get("mape") is not None}
-        reply = Groq(api_key=key, timeout=15).chat.completions.create(
-            model=model, max_completion_tokens=800, temperature=0.2, **reasoning,
+        reply = anthropic.Anthropic(timeout=20, max_retries=1).messages.create(
+            model=os.getenv("CLAUDE_MODEL", "claude-haiku-5-5"),
+            max_tokens=1000,  # includes the model's brief thinking
+            output_config={"effort": "low"},
+            system=("You explain forecasts to people without a statistics background. Reply with three short, plain "
+                    "sentences and nothing else: no headings, lists or markdown. Use only the numbers you are given. "
+                    "The baseline means repeating the last value. If it beats the models, say so clearly."),
             messages=[{"role": "user", "content": (
-                "Explain this forecast to a non-expert in three short sentences. Use only these numbers. "
-                "Baseline means repeating the last value; say so plainly if it beats the models. "
-                f"Statistics: {json.dumps(stats)}. Test error in percent, lower is better: {json.dumps(errors)}. "
-                f"Seasonal cycle in rows: {intelligence.get('dominant_period_days')}.")}])
-        text = (reply.choices[0].message.content or "").strip()
-        return (text, True) if text else (plain, False)
+                f"Statistics: {json.dumps(stats)}\n"
+                f"Test error in percent, lower is better: {json.dumps(errors)}\n"
+                f"Seasonal cycle in rows: {intelligence.get('dominant_period_days')}")}])
+        text = " ".join(block.text for block in reply.content if block.type == "text").strip()
+        return (text, True) if text and reply.stop_reason == "end_turn" else (plain, False)
     except Exception:
         log.exception("AI summary failed")
         return plain, False
